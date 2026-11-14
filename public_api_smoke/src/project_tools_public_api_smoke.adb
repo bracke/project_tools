@@ -3,6 +3,7 @@ with Ada.Strings.Unbounded;
 
 with GNAT.OS_Lib;
 
+with Project_Tools.Ada_Source.Tokens;
 with Project_Tools.Alire_Manifests;
 with Project_Tools.Files;
 with Project_Tools.Processes;
@@ -43,6 +44,10 @@ begin
         (Ada.Directories.Current_Directory & "/missing", Quiet => True);
       pragma Unreferenced (Check);
    end;
+
+   pragma Assert
+     (Project_Tools.Ada_Source.Tokens.Without_Comments ("X := 1; -- c") = "X := 1; "
+      and then Natural (Project_Tools.Ada_Source.Tokens.Tokens_Of ("X := 1;").Length) = 4);
 
    --  Compile-only API checks for facade and child package visibility.
    declare

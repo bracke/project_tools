@@ -186,6 +186,7 @@ package body Project_Tools_Test_Suite is
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.AUnit_Check_Helper_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.Tree_Check_Helper_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.Security_Corpus_Helper_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.Ada_Lexer_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Files_Tests.JSON_Helper_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Files_Tests.Gcov_Helper_Test));
       Result.Add_Test

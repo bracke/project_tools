@@ -8,6 +8,7 @@ with AUnit.Assertions;
 
 with Project_Tools.Alire_Manifests;
 with Project_Tools.Ada_Source;
+with Project_Tools.Ada_Source.Tokens;
 with Project_Tools.AUnit_Checks;
 with Project_Tools.Files;
 with Project_Tools.Processes;
@@ -519,6 +520,82 @@ package body Project_Tools_Test_Suite.Checks_Tests is
       when others =>
          Delete_Tree_If_Present (Root);
          raise;
+   end Run_Test;
+
+   overriding function Name (Item : Ada_Lexer_Test) return AUnit.Message_String is
+      pragma Unreferenced (Item);
+   begin
+      return AUnit.Format ("Ada lexer: comments, literals and ticks");
+   end Name;
+
+   overriding procedure Run_Test (Item : in out Ada_Lexer_Test) is
+      pragma Unreferenced (Item);
+      package Lexer renames Project_Tools.Ada_Source.Tokens;
+      use type Lexer.Token_Kind;
+      LF : constant Character := ASCII.LF;
+      Source : constant String :=
+        "X := ""a -- b"";  -- gone" & LF
+        & "if C = '-' then Y := ""q""""t""; end if; -- also gone" & LF
+        & "Z := String'(""Up"") & Character'Val (39) & ''';" & LF
+        & "when '""' => null;";
+      Toks : constant Lexer.Token_List := Lexer.Tokens_Of (Source);
+      Kept : constant Lexer.Token_List := Lexer.Tokens_Of (Source, Preserve_Case => True);
+   begin
+      --  A dash in a string or a character literal is no comment; a real
+      --  comment goes, its line break kept.
+      Assert
+        (Lexer.Without_Comments (Source)
+         = "X := ""a -- b"";  " & LF
+           & "if C = '-' then Y := ""q""""t""; end if; " & LF
+           & "Z := String'(""Up"") & Character'Val (39) & ''';" & LF
+           & "when '""' => null;",
+         "comments are removed and literals kept");
+      Assert
+        (Lexer.Without_Comments ("A := ""x--y""; -- c", Blank_Strings => True) = "A := ""    ""; ",
+         "Blank_Strings keeps a string's quotes and blanks its contents");
+      Assert
+        (Lexer.Without_Comments ("S := ""open -- still" & LF & "-- c") = "S := ""open -- still" & LF,
+         "a string left open ends at its line");
+
+      --  Tokens: words lower-cased, literals undone, a tick after a word or
+      --  ")" is no character literal.
+      Assert (Lexer.Is_Word (Toks (1), "x") and then Lexer.Is_Symbol (Toks (2), ":="), "word and two-char symbol");
+      Assert (Toks (3).Kind = Lexer.Literal and then To_String (Toks (3).Text) = "a -- b", "string literal text");
+      declare
+         Found_Doubled, Found_Dash, Found_Tick_Quote, Found_Up : Boolean := False;
+         Line_Of_When : Natural := 0;
+      begin
+         for T of Toks loop
+            if T.Kind = Lexer.Literal and then To_String (T.Text) = "q""t" then
+               Found_Doubled := True;
+            elsif T.Kind = Lexer.Literal and then T.Is_Character and then To_String (T.Text) = "-" then
+               Found_Dash := True;
+            elsif T.Kind = Lexer.Literal and then T.Is_Character and then To_String (T.Text) = "'" then
+               Found_Tick_Quote := True;
+            elsif Lexer.Is_Word (T, "when") then
+               Line_Of_When := T.Line;
+            end if;
+         end loop;
+         for T of Kept loop
+            if T.Kind = Lexer.Literal and then To_String (T.Text) = "Up" then
+               Found_Up := True;
+            end if;
+         end loop;
+         Assert (Found_Doubled, "a doubled quote is undone");
+         Assert (Found_Dash, "'-' is a character literal");
+         Assert (Found_Tick_Quote, "''' is a character literal");
+         Assert (Found_Up, "Preserve_Case keeps a literal as written");
+         Assert (Line_Of_When = 4, "tokens carry their line");
+      end;
+      --  String'( is a qualification: the tick after a word is a symbol.
+      declare
+         Q : constant Lexer.Token_List := Lexer.Tokens_Of ("String'(""x"")");
+      begin
+         Assert
+           (Natural (Q.Length) = 5 and then Lexer.Is_Symbol (Q (2), "'")
+            and then Lexer.Past_Qualifier (Q, 1) = 3 and then Lexer.Past_Parentheses (Q, 3) = 6,
+            "a qualification's tick and parentheses");
+      end;
    end Run_Test;
 
 end Project_Tools_Test_Suite.Checks_Tests;

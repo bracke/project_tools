@@ -28,4 +28,8 @@ package Project_Tools_Test_Suite.Checks_Tests is
    overriding function Name (Item : Security_Corpus_Helper_Test) return AUnit.Message_String;
    overriding procedure Run_Test (Item : in out Security_Corpus_Helper_Test);
 
+   type Ada_Lexer_Test is new AUnit.Simple_Test_Cases.Test_Case with null record;
+   overriding function Name (Item : Ada_Lexer_Test) return AUnit.Message_String;
+   overriding procedure Run_Test (Item : in out Ada_Lexer_Test);
+
 end Project_Tools_Test_Suite.Checks_Tests;

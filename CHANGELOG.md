@@ -13,6 +13,19 @@ what came before is in `git log`, where each message says what changed and why.
 
 ## [Unreleased]
 
+### Added
+
+- **`Project_Tools.Ada_Source.Tokens`**: one Ada lexer for checks that must not
+  be fooled by a comment or a literal. `Tokens_Of` gives the words, literals
+  and delimiters with their lines; `Without_Comments` gives the source with its
+  comments gone (optionally its strings blanked), laid out as before. Both run
+  on one scanner, so they agree on where a comment, a string and a character
+  literal start -- a tick after a name or `)` is an attribute's
+  (`String'("x")`), not a character literal. `Past_Name_Prefix`,
+  `Past_Parentheses`, `Past_Qualifier` and `Past_Openers` walk the tokens.
+  files' check_all had this lexer and a second, simpler comment stripper; both
+  now use this one.
+
 ### Fixed
 
 - A file another task of the program has open is read and written all the same: GNAT's default
