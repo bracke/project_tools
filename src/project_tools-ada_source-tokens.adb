@@ -247,4 +247,199 @@ package body Project_Tools.Ada_Source.Tokens is
       end loop;
    end Past_Openers;
 
+   --  The dotted name starting at From (A.B.C), lower case, and the index
+   --  past it.
+   procedure Read_Name
+     (Toks : Token_List;
+      From : Positive;
+      Name : out Unbounded_String;
+      Next : out Positive)
+   is
+      Last : constant Positive := Past_Name_Prefix (Toks, From);
+   begin
+      Name := Null_Unbounded_String;
+      Next := From;
+      if From > Toks.Last_Index or else Toks (From).Kind /= Word then
+         return;
+      end if;
+      for Index in From .. Last loop
+         if Toks (Index).Kind = Word then
+            Append (Name, Toks (Index).Text);
+         else
+            Append (Name, ".");
+         end if;
+      end loop;
+      Next := Last + 1;
+   end Read_Name;
+
+   --  Past the ";" that ends the clause holding From.
+   function Past_Semicolon (Toks : Token_List; From : Positive) return Positive is
+      Next : Positive := From;
+   begin
+      while Next <= Toks.Last_Index and then not Is_Symbol (Toks (Next), ";") loop
+         Next := Next + 1;
+      end loop;
+      return Next + 1;
+   end Past_Semicolon;
+
+   --  Walk Toks's context clause, adding the units its with clauses name to
+   --  Units; End_At is where the library item (or "separate") starts.
+   procedure Walk_Context
+     (Toks   : Token_List;
+      Units  : in out Unbounded_String;
+      Count  : in out Natural;
+      End_At : out Positive)
+   is
+      Index : Positive := Toks.First_Index;
+   begin
+      loop
+         End_At := Index;
+         exit when Index > Toks.Last_Index;
+         declare
+            Clause : Positive := Index;
+         begin
+            while Clause <= Toks.Last_Index
+              and then (Is_Word (Toks (Clause), "limited") or else Is_Word (Toks (Clause), "private"))
+            loop
+               Clause := Clause + 1;
+            end loop;
+            if Clause <= Toks.Last_Index and then Is_Word (Toks (Clause), "with") then
+               Clause := Clause + 1;
+               loop
+                  declare
+                     Name : Unbounded_String;
+                     Next : Positive;
+                  begin
+                     Read_Name (Toks, Clause, Name, Next);
+                     exit when Name = Null_Unbounded_String;
+                     Append (Units, Name & ASCII.LF);
+                     Count := Count + 1;
+                     Clause := Next;
+                     exit when Clause > Toks.Last_Index or else not Is_Symbol (Toks (Clause), ",");
+                     Clause := Clause + 1;
+                  end;
+               end loop;
+               Index := Past_Semicolon (Toks, Clause);
+            elsif Clause = Index
+              and then (Is_Word (Toks (Index), "use") or else Is_Word (Toks (Index), "pragma"))
+            then
+               Index := Past_Semicolon (Toks, Index);
+            else
+               exit;
+            end if;
+         end;
+      end loop;
+   end Walk_Context;
+
+   --  Lines (each ended by LF) as a list.
+   function As_List (Lines : Unbounded_String; Count : Natural) return String_List is
+      Result : String_List (1 .. Count);
+      Text   : constant String := To_String (Lines);
+      Start  : Positive := Text'First;
+      Item   : Positive := 1;
+   begin
+      for Index in Text'Range loop
+         if Text (Index) = ASCII.LF then
+            Result (Item) := To_Unbounded_String (Text (Start .. Index - 1));
+            Item := Item + 1;
+            Start := Index + 1;
+         end if;
+      end loop;
+      return Result;
+   end As_List;
+
+   function With_Units_Of (Source : String) return String_List is
+      Units  : Unbounded_String;
+      Count  : Natural := 0;
+      End_At : Positive;
+   begin
+      Walk_Context (Tokens_Of (Source), Units, Count, End_At);
+      return As_List (Units, Count);
+   end With_Units_Of;
+
+   function Separate_Parent_Of (Source : String) return String is
+      Toks   : constant Token_List := Tokens_Of (Source);
+      Units  : Unbounded_String;
+      Count  : Natural := 0;
+      End_At : Positive;
+      Name   : Unbounded_String;
+      Next   : Positive;
+   begin
+      Walk_Context (Toks, Units, Count, End_At);
+      if End_At + 1 <= Toks.Last_Index
+        and then Is_Word (Toks (End_At), "separate")
+        and then Is_Symbol (Toks (End_At + 1), "(")
+      then
+         Read_Name (Toks, End_At + 2, Name, Next);
+         if Next <= Toks.Last_Index and then Is_Symbol (Toks (Next), ")") then
+            return To_String (Name);
+         end if;
+      end if;
+      return "";
+   end Separate_Parent_Of;
+
+   function Subprograms_With_Parameter
+     (Source    : String;
+      Mode      : String;
+      Type_Name : String) return String_List
+   is
+      Toks  : constant Token_List := Tokens_Of (Source);
+      Names : Unbounded_String;
+      Count : Natural := 0;
+
+      --  The mode's words: "in out" is two.
+      Mode_Toks : constant Token_List := Tokens_Of (Mode);
+
+      function Mode_At (Index : Positive) return Boolean is
+        (Index + Natural (Mode_Toks.Length) - 1 <= Toks.Last_Index
+         and then (for all Offset in 0 .. Natural (Mode_Toks.Length) - 1 =>
+                     Is_Word (Toks (Index + Offset), To_String (Mode_Toks (Mode_Toks.First_Index + Offset).Text))));
+
+      --  Whether the profile in Toks (Open .. Close) has a parameter of Mode
+      --  and Type_Name: ": <mode> [pkg.]type_name" ended by ";" or ")".
+      function Has_Parameter (Open, Close : Positive) return Boolean is
+      begin
+         for Index in Open + 1 .. Close - 1 loop
+            if Is_Symbol (Toks (Index), ":") and then Mode_At (Index + 1) then
+               declare
+                  Type_At : constant Positive := Index + 1 + Natural (Mode_Toks.Length);
+                  Last    : Positive;
+               begin
+                  if Type_At < Close and then Toks (Type_At).Kind = Word then
+                     Last := Past_Name_Prefix (Toks, Type_At);
+                     if Last < Close
+                       and then Is_Word (Toks (Last), Type_Name)
+                       and then (Is_Symbol (Toks (Last + 1), ";") or else Is_Symbol (Toks (Last + 1), ")"))
+                     then
+                        return True;
+                     end if;
+                  end if;
+               end;
+            end if;
+         end loop;
+         return False;
+      end Has_Parameter;
+
+      function Listed (Name : String) return Boolean is
+        (Ada.Strings.Unbounded.Index (ASCII.LF & Names, ASCII.LF & Name & ASCII.LF) > 0);
+   begin
+      for Index in Toks.First_Index .. Toks.Last_Index - 2 loop
+         if (Is_Word (Toks (Index), "procedure") or else Is_Word (Toks (Index), "function"))
+           and then Toks (Index + 1).Kind = Word
+           and then Is_Symbol (Toks (Index + 2), "(")
+         then
+            declare
+               Name  : constant String := To_String (Toks (Index + 1).Text);
+               Close : constant Positive := Past_Parentheses (Toks, Index + 2) - 1;
+            begin
+               if Close <= Toks.Last_Index and then Has_Parameter (Index + 2, Close) and then not Listed (Name) then
+                  Append (Names, Name & ASCII.LF);
+                  Count := Count + 1;
+               end if;
+            end;
+         end if;
+      end loop;
+      return As_List (Names, Count);
+   end Subprograms_With_Parameter;
+
 end Project_Tools.Ada_Source.Tokens;

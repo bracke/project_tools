@@ -5,6 +5,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
+with Project_Tools.Ada_Source.Tokens;
 with Project_Tools.Text;
 
 package body Project_Tools.Ada_Source is
@@ -579,9 +580,6 @@ package body Project_Tools.Ada_Source is
       Allowed     : String_List;
       Quiet       : Boolean := False)
    is
-      File   : Ada.Text_IO.File_Type;
-      Buffer : String (1 .. 4096);
-      Last   : Natural;
       Errors : Natural := 0;
 
       function Starts_With_CI (Value : String; Prefix_Text : String) return Boolean is
@@ -600,102 +598,20 @@ package body Project_Tools.Ada_Source is
          end loop;
          return False;
       end Allowed_Unit;
-
-      function With_Payload (Line : String) return String is
-         T : constant String := Trim (Line);
-      begin
-         if Starts_With_CI (T, "limited private with ") then
-            return T (T'First + 21 .. T'Last);
-         elsif Starts_With_CI (T, "limited with ") then
-            return T (T'First + 13 .. T'Last);
-         elsif Starts_With_CI (T, "private with ") then
-            return T (T'First + 13 .. T'Last);
-         elsif Starts_With_CI (T, "with ") then
-            return T (T'First + 5 .. T'Last);
-         else
-            return "";
-         end if;
-      end With_Payload;
-
-      procedure Error (Message : String) is
-      begin
-         Fail (Errors, Message, Quiet);
-      end Error;
-
-      procedure Check_Unit (Unit_Name : String) is
-         Name : constant String := Trim (Unit_Name);
-      begin
-         if Name /= ""
-           and then Starts_With_CI (Name, Prefix)
-           and then not Allowed_Unit (Name)
-         then
-            Error (Source_Path & " imports disallowed unit " & Name);
-         end if;
-      end Check_Unit;
-
-      procedure Check_With_Clause (Clause : String) is
-         Text  : constant String := Trim (Clause);
-         Semi  : constant Natural := Ada.Strings.Fixed.Index (Text, ";");
-         Last_Unit : constant Natural :=
-           (if Semi = 0 then Text'Last else Semi - 1);
-         Start : Positive := Text'First;
-      begin
-         if Text = "" then
-            return;
-         end if;
-
-         for I in Text'First .. Last_Unit loop
-            if Text (I) = ',' then
-               Check_Unit (Text (Start .. I - 1));
-               Start := I + 1;
-            end if;
-         end loop;
-
-         if Start <= Last_Unit then
-            Check_Unit (Text (Start .. Last_Unit));
-         end if;
-      end Check_With_Clause;
-
    begin
-      Ada.Text_IO.Open (File, Ada.Text_IO.In_File, Source_Path, Form => "shared=no");
-      while not Ada.Text_IO.End_Of_File (File) loop
-         Ada.Text_IO.Get_Line (File, Buffer, Last);
-         declare
-            Payload : constant String := With_Payload (Code_Prefix (Buffer (1 .. Last)));
-         begin
-            if Payload /= "" then
-               declare
-                  Clause : Unbounded_String := To_Unbounded_String (Payload);
-               begin
-                  while not Project_Tools.Text.Contains (To_String (Clause), ";")
-                    and then not Ada.Text_IO.End_Of_File (File)
-                  loop
-                     Ada.Text_IO.Get_Line (File, Buffer, Last);
-                     Append (Clause, " ");
-                     Append (Clause, Trim (Code_Prefix (Buffer (1 .. Last))));
-                  end loop;
-
-                  Check_With_Clause (To_String (Clause));
-               end;
-            end if;
-         end;
+      --  The clauses as tokens: a clause split anywhere over lines, or
+      --  several on one line, is read whole, and a comment never counts.
+      for Unit of Project_Tools.Ada_Source.Tokens.With_Units_Of
+        (To_String (Project_Tools.Text.Read_Text_File (Source_Path)))
+      loop
+         if Starts_With_CI (To_String (Unit), Prefix) and then not Allowed_Unit (To_String (Unit)) then
+            Fail (Errors, Source_Path & " imports disallowed unit " & To_String (Unit), Quiet);
+         end if;
       end loop;
 
-      Ada.Text_IO.Close (File);
       if Errors > 0 then
          raise Program_Error;
       end if;
-   exception
-      when others =>
-         if Ada.Text_IO.Is_Open (File) then
-            Ada.Text_IO.Close (File);
-         end if;
-
-         if Errors > 0 then
-            raise Program_Error;
-         end if;
-
-         raise;
    end Require_Only_Allowed_With_Clauses;
 
    procedure Require_Public_GNATdoc_Tags

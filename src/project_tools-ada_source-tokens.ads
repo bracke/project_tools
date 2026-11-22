@@ -84,4 +84,31 @@ package Project_Tools.Ada_Source.Tokens is
    --  @param From Index to start at.
    --  @return The index of the first token that is neither.
 
+   function With_Units_Of (Source : String) return String_List;
+   --  The units a compilation unit's context clause names in its with
+   --  clauses -- limited and private ones too, several to a clause, several
+   --  clauses to a line, a clause split over lines anywhere -- in order. The
+   --  context clause ends at the first token that is not part of a with
+   --  clause, a use clause or a pragma.
+   --  @param Source Ada source text of one compilation unit.
+   --  @return The dotted unit names, lower case.
+
+   function Separate_Parent_Of (Source : String) return String;
+   --  The parent a subunit names in its "separate (Parent)".
+   --  @param Source Ada source text of one compilation unit.
+   --  @return The parent's dotted name, lower case; "" when Source is no
+   --  subunit.
+
+   function Subprograms_With_Parameter
+     (Source    : String;
+      Mode      : String;
+      Type_Name : String) return String_List;
+   --  The subprograms Source declares (or defines) that take a parameter of
+   --  Type_Name in Mode, however the profile is laid out over lines.
+   --  @param Source Ada source text.
+   --  @param Mode Parameter mode, lower case, as "in out" or "out".
+   --  @param Type_Name Type's simple name, lower case; a parameter whose type
+   --  is named in full (Pkg.Type_Name) counts too.
+   --  @return The subprograms' simple names, lower case, each once, in order.
+
 end Project_Tools.Ada_Source.Tokens;

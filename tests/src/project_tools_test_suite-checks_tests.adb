@@ -596,6 +596,49 @@ package body Project_Tools_Test_Suite.Checks_Tests is
             and then Lexer.Past_Qualifier (Q, 1) = 3 and then Lexer.Past_Parentheses (Q, 3) = 6,
             "a qualification's tick and parentheses");
       end;
+
+      --  Context clauses: split over lines, several to a line, limited and
+      --  private, a comment that spells one, and the library item ending them.
+      declare
+         Units : constant Project_Tools.Ada_Source.String_List :=
+           Lexer.With_Units_Of
+             ("with" & LF & "  Files.Model;  -- with Files.Hidden;" & LF
+              & "with A; with B.C, D;" & LF
+              & "limited private with E;" & LF
+              & "use A;" & LF
+              & "pragma Elaborate_All (A);" & LF
+              & "private package P is" & LF
+              & "   generic with procedure Q; package R is end R;" & LF
+              & "end P;");
+      begin
+         Assert (Units'Length = 5, "every with clause is read, and no more");
+         Assert
+           (To_String (Units (1)) = "files.model" and then To_String (Units (2)) = "a"
+            and then To_String (Units (3)) = "b.c" and then To_String (Units (4)) = "d"
+            and then To_String (Units (5)) = "e",
+            "the units in order, lower case");
+      end;
+      Assert
+        (Lexer.Separate_Parent_Of ("with X;" & LF & "separate (Files.Windows)" & LF & "procedure Y is")
+         = "files.windows",
+         "a subunit names its parent");
+      Assert
+        (Lexer.Separate_Parent_Of ("with X;" & LF & "package body Files.Windows.Smoke is") = "",
+         "a child body is no subunit");
+      declare
+         Names : constant Project_Tools.Ada_Source.String_List :=
+           Lexer.Subprograms_With_Parameter
+             ("procedure Set (M : in out Window_Model; X : Integer);" & LF
+              & "function Get (M : Window_Model) return Integer;" & LF
+              & "procedure Move" & LF & "  (X : Integer;" & LF & "   M : in" & LF & "   out Pkg.Window_Model);" & LF
+              & "procedure Other (M : in out Window_Model_Set);" & LF
+              & "procedure Set (M : in out Window_Model; Y : Boolean);",
+              "in out", "window_model");
+      begin
+         Assert
+           (Names'Length = 2 and then To_String (Names (1)) = "set" and then To_String (Names (2)) = "move",
+            "the subprograms taking the type in the mode, each once");
+      end;
    end Run_Test;
 
 end Project_Tools_Test_Suite.Checks_Tests;
