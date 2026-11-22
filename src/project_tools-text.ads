@@ -55,4 +55,13 @@ package Project_Tools.Text is
    function Read_Text_File (Path : String) return Ada.Strings.Unbounded.Unbounded_String;
    --  @param Path File path to read.
    --  @return File contents with line-feed separators, or an empty string on read failure.
+
+   procedure For_Each_Line
+     (Text  : String;
+      Visit : not null access procedure (Line : String; Number : Positive));
+   --  Visit each line of Text, its LF left off, with its number counted from
+   --  1. A last line with no LF after it is visited too; an empty Text has no
+   --  lines, and a final LF starts none.
+   --  @param Text Line-feed separated text.
+   --  @param Visit Called once per line, in order.
 end Project_Tools.Text;

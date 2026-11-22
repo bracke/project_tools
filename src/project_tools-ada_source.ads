@@ -127,4 +127,19 @@ package Project_Tools.Ada_Source is
    --  @param Function_Name Function body to scan.
    --  @param Allow_Empty Permit repeated empty-string returns when True.
    --  @param Quiet Suppress diagnostics when True.
+   function Unit_Of_File (Path : String) return String;
+   --  The unit a GNAT-named source holds, lower case.
+   --  @param Path A source path, ".../files-model-selection.ads".
+   --  @return Its unit, "files.model.selection".
+
+   function Is_Subunit_Of (Path : String; Unit : String) return Boolean;
+   --  Whether the body at Path is a subunit of Unit: its "separate" names
+   --  Unit, or a subunit of Unit's in the same folder. A child unit's body
+   --  (files-x-child.adb, "package body Files.X.Child") is no subunit of
+   --  Files.X, nor are its own subunits.
+   --  @param Path A body source path.
+   --  @param Unit A unit name, lower case.
+   --  @return True when Path is, directly or through other subunits, a
+   --  subunit of Unit.
+
 end Project_Tools.Ada_Source;

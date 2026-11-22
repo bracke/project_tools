@@ -131,4 +131,23 @@ package body Project_Tools.Text is
          end if;
          return Null_Unbounded_String;
    end Read_Text_File;
+   procedure For_Each_Line
+     (Text  : String;
+      Visit : not null access procedure (Line : String; Number : Positive))
+   is
+      Line_Start : Positive := Text'First;
+      Number     : Positive := 1;
+   begin
+      for Index in Text'Range loop
+         if Text (Index) = ASCII.LF then
+            Visit (Text (Line_Start .. Index - 1), Number);
+            Number := Number + 1;
+            Line_Start := Index + 1;
+         end if;
+      end loop;
+      if Text /= "" and then Line_Start <= Text'Last then
+         Visit (Text (Line_Start .. Text'Last), Number);
+      end if;
+   end For_Each_Line;
+
 end Project_Tools.Text;

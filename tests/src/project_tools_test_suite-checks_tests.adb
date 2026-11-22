@@ -14,6 +14,7 @@ with Project_Tools.Files;
 with Project_Tools.Processes;
 with Project_Tools.Release_Checks;
 with Project_Tools.Security_Corpus;
+with Project_Tools.Text;
 with Project_Tools.Tree_Checks;
 
 with Project_Tools_Test_Suite.Support;
@@ -638,6 +639,51 @@ package body Project_Tools_Test_Suite.Checks_Tests is
          Assert
            (Names'Length = 2 and then To_String (Names (1)) = "set" and then To_String (Names (2)) = "move",
             "the subprograms taking the type in the mode, each once");
+      end;
+
+      --  Lines, numbered, with or without a final LF.
+      declare
+         Seen : Unbounded_String;
+         procedure Note (Line : String; Number : Positive) is
+         begin
+            Append (Seen, Number'Image & ":" & Line & ";");
+         end Note;
+      begin
+         Project_Tools.Text.For_Each_Line ("a" & LF & LF & "c", Note'Access);
+         Assert (To_String (Seen) = " 1:a; 2:; 3:c;", "every line, the empty one too: " & To_String (Seen));
+         Seen := Null_Unbounded_String;
+         Project_Tools.Text.For_Each_Line ("a" & LF, Note'Access);
+         Assert (To_String (Seen) = " 1:a;", "a final LF starts no line: " & To_String (Seen));
+         Seen := Null_Unbounded_String;
+         Project_Tools.Text.For_Each_Line ("", Note'Access);
+         Assert (Seen = Null_Unbounded_String, "an empty text has no lines");
+      end;
+
+      --  Units of GNAT-named files, and which bodies are subunits of a unit.
+      Assert
+        (Project_Tools.Ada_Source.Unit_Of_File ("/x/Files-Model-Selection.ads") = "files.model.selection",
+         "a file's unit, lower case");
+      declare
+         Dir : constant String := Project_Tools_Test_Suite.Support.Root & "/subunits";
+      begin
+         Project_Tools_Test_Suite.Support.Delete_Tree_If_Present (Dir);
+         Ada.Directories.Create_Path (Dir);
+         Project_Tools_Test_Suite.Support.Write_File
+           (Dir & "/files-x-a.adb", "separate (Files.X)" & LF & "procedure A is begin null; end A;");
+         Project_Tools_Test_Suite.Support.Write_File
+           (Dir & "/files-x-a-b.adb", "separate (Files.X.A)" & LF & "procedure B is begin null; end B;");
+         Project_Tools_Test_Suite.Support.Write_File
+           (Dir & "/files-x-child.adb", "package body Files.X.Child is end Files.X.Child;");
+         Project_Tools_Test_Suite.Support.Write_File
+           (Dir & "/files-x-child-c.adb", "separate (Files.X.Child)" & LF & "procedure C is begin null; end C;");
+         Assert (Project_Tools.Ada_Source.Is_Subunit_Of (Dir & "/files-x-a.adb", "files.x"), "a subunit");
+         Assert (Project_Tools.Ada_Source.Is_Subunit_Of (Dir & "/files-x-a-b.adb", "files.x"),
+                 "a subunit of a subunit");
+         Assert (not Project_Tools.Ada_Source.Is_Subunit_Of (Dir & "/files-x-child.adb", "files.x"),
+                 "a child unit's body is none");
+         Assert (not Project_Tools.Ada_Source.Is_Subunit_Of (Dir & "/files-x-child-c.adb", "files.x"),
+                 "nor is a child's own subunit");
+         Project_Tools_Test_Suite.Support.Delete_Tree_If_Present (Dir);
       end;
    end Run_Test;
 

@@ -1,5 +1,6 @@
 with Ada.Command_Line;
 with Ada.Characters.Handling;
+with Ada.Directories;
 with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -872,4 +873,45 @@ package body Project_Tools.Ada_Source is
 
          raise;
    end Require_Public_GNATdoc_Tags;
+   function Unit_Of_File (Path : String) return String is
+      Result : String := Ada.Characters.Handling.To_Lower (Ada.Directories.Base_Name (Path));
+   begin
+      for C of Result loop
+         if C = '-' then
+            C := '.';
+         end if;
+      end loop;
+      return Result;
+   end Unit_Of_File;
+
+   function Is_Subunit_Of (Path : String; Unit : String) return Boolean is
+      Parent : constant String :=
+        Project_Tools.Ada_Source.Tokens.Separate_Parent_Of (Project_Tools.Files.Read_Raw_File (Path));
+   begin
+      if Parent = "" then
+         return False;
+      elsif Parent = Unit then
+         return True;
+      elsif Parent'Length > Unit'Length + 1
+        and then Parent (Parent'First .. Parent'First + Unit'Length) = Unit & "."
+      then
+         declare
+            File : String := Parent;
+         begin
+            for C of File loop
+               if C = '.' then
+                  C := '-';
+               end if;
+            end loop;
+            declare
+               Parent_Path : constant String := Ada.Directories.Containing_Directory (Path) & "/" & File & ".adb";
+            begin
+               return Project_Tools.Files.File_Exists (Parent_Path) and then Is_Subunit_Of (Parent_Path, Unit);
+            end;
+         end;
+      else
+         return False;
+      end if;
+   end Is_Subunit_Of;
+
 end Project_Tools.Ada_Source;
