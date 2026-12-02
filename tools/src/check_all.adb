@@ -287,11 +287,9 @@ begin
        new String'("-f")]);
 
    Run ("alr build", Root, Alr, [1 => new String'("build")]);
-   Run
-     ("project_tools GNATprove", Root, Alr,
-      [new String'("exec"), new String'("--"), new String'("gnatprove"),
-       new String'("-P"), new String'("project_tools.gpr"),
-       new String'("--level=0"), new String'("--mode=check")]);
+   --  run_gnatprove holds the release command and its speed switches
+   --  (-j0, prover order, proof cache), shared with CI.
+   Run ("project_tools GNATprove", Root, Root & "/tools/bin/run_gnatprove", []);
    Run ("alr test", Root, Alr, [1 => new String'("test")]);
    Run ("tests build", Root & "/tests", Alr, [1 => new String'("build")]);
    Run ("AUnit tests", Root & "/tests", "./bin/project_tools_tests", []);

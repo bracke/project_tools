@@ -5,7 +5,8 @@ project Project_Tools_Check_All is
    for Object_Dir use "obj/" & Project_Tools_Check_All_Config.Build_Profile;
    for Create_Missing_Dirs use "True";
    for Exec_Dir use "bin";
-   for Main use ("check_all.adb", "optional_tool.adb", "check_generated_artifacts.adb");
+   for Main use ("check_all.adb", "optional_tool.adb", "check_generated_artifacts.adb",
+                 "run_gnatprove.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
