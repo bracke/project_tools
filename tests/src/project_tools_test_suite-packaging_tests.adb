@@ -132,6 +132,17 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
                        "/usr/bin/"),
               "off PATH: no /usr/bin link at all");
       declare
+         Renamed : constant String :=
+           Packaging.Nfpm_Configuration
+             (Sample, "0.1.0", "/stage", Files, Packaging.No_Extra_Files, Deb,
+              Packaging.No_Dependencies, Rpm, Packaging.No_Dependencies, Package_Name => "bracke-demo");
+      begin
+         Assert (Has (Renamed, "name: ""bracke-demo"""), "the package takes Package_Name");
+         Assert (Has (Renamed, "/usr/share/doc/bracke-demo/"), "its documentation folder too");
+         Assert (Has (Renamed, "/opt/demo/bin/demo"), "the program keeps its own name and folder");
+         Assert (Has (Renamed, "/usr/bin/demo"""), "and its PATH link");
+      end;
+      declare
          Both : constant String :=
            Packaging.Nfpm_Configuration
              (Sample, "0.1.0", "/stage", [+"/stage/bin/demo", +"/stage/bin/demo-desktop"],

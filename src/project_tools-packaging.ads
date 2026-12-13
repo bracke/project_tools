@@ -100,12 +100,13 @@ package Project_Tools.Packaging is
       Rpm_Depends     : Dependency_List;
       Rpm_Recommends  : Dependency_List;
       Other_Programs  : Dependency_List := No_Dependencies;
-      On_Path         : Boolean := True)
+      On_Path         : Boolean := True;
+      Package_Name    : String := "")
       return String;
    --  The nfpm configuration both Linux packages are made from. Each file
    --  under Staged/bin and Staged/share installs below /opt/PROGRAM, the
    --  program and the rest of bin/ mode 0755 and everything else 0644; each
-   --  file at Staged's root (README.md, licences) in /usr/share/doc/PROGRAM;
+   --  file at Staged's root (README.md, licences) in /usr/share/doc/PACKAGE;
    --  /usr/bin/PROGRAM is a link to the program unless On_Path is False, and
    --  /usr/bin/NAME one to each of the Other_Programs; then the Extras, 0644.
    --  @param App The application.
@@ -119,6 +120,7 @@ package Project_Tools.Packaging is
    --  @param Rpm_Recommends The .rpm's recommendations.
    --  @param Other_Programs Further programs in Staged/bin to put on PATH.
    --  @param On_Path Whether PROGRAM gets /usr/bin/PROGRAM.
+   --  @param Package_Name The package's name, PACKAGE; "" for PROGRAM.
    --  @return The configuration, as YAML.
 
    function Shared_Library_Dependencies (Shlibdeps_Output : String) return Dependency_List;
@@ -164,8 +166,9 @@ package Project_Tools.Packaging is
       Deb_Recommends : Dependency_List := No_Dependencies;
       Rpm_Recommends : Dependency_List := No_Dependencies;
       Other_Programs : Dependency_List := No_Dependencies;
-      On_Path        : Boolean := True);
-   --  Write PROGRAM-VERSION-linux-x86_64.deb and .rpm to Output_Dir, laid out
+      On_Path        : Boolean := True;
+      Package_Name   : String := "");
+   --  Write PACKAGE-VERSION-linux-x86_64.deb and .rpm to Output_Dir, laid out
    --  as Nfpm_Configuration says. The .deb depends on the packages
    --  dpkg-shlibdeps names for the programs, the .rpm on their libraries by
    --  soname (Needed_Libraries). Needs nfpm, dpkg-shlibdeps and objdump.
@@ -183,6 +186,11 @@ package Project_Tools.Packaging is
    --    free there, such as Debian's "editor" alternative, which a package
    --    shipping the path would replace and then remove. The program stays in
    --    /opt/PROGRAM/bin, where a desktop entry can start it.
+   --  @param Package_Name The name the packages are installed and removed
+   --    by, PACKAGE, when it is not the program's: Debian's "editor" is a
+   --    virtual package (nano, vim provide it), which a real package of that
+   --    name would answer for. "" keeps PROGRAM. The program and /opt/PROGRAM
+   --    keep the program's name.
 
    procedure Build_Mac_Disk_Image
      (App        : Application;

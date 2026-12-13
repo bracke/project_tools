@@ -219,10 +219,12 @@ package body Project_Tools.Packaging is
       Rpm_Depends     : Dependency_List;
       Rpm_Recommends  : Dependency_List;
       Other_Programs  : Dependency_List := No_Dependencies;
-      On_Path         : Boolean := True)
+      On_Path         : Boolean := True;
+      Package_Name    : String := "")
       return String
    is
       Program : constant String := To_String (App.Program);
+      Installed_As : constant String := (if Package_Name = "" then Program else Package_Name);
       Root    : constant String := Without_Trailing_Separator (Staged);
       Result  : Unbounded_String;
 
@@ -254,7 +256,7 @@ package body Project_Tools.Packaging is
          end if;
       end Relations;
    begin
-      Line ("name: " & Quoted (Program));
+      Line ("name: " & Quoted (Installed_As));
       Line ("arch: amd64");
       Line ("platform: linux");
       Line ("version: " & Quoted (Version));
@@ -283,7 +285,7 @@ package body Project_Tools.Packaging is
                elsif Project_Tools.Text.Contains (Relative, "/") then
                   Content (Path, "/opt/" & Program & "/" & Relative, "0644");
                else
-                  Content (Path, "/usr/share/doc/" & Program & "/" & Relative, "0644");
+                  Content (Path, "/usr/share/doc/" & Installed_As & "/" & Relative, "0644");
                end if;
             end;
          end;
@@ -556,9 +558,11 @@ package body Project_Tools.Packaging is
       Deb_Recommends : Dependency_List := No_Dependencies;
       Rpm_Recommends : Dependency_List := No_Dependencies;
       Other_Programs : Dependency_List := No_Dependencies;
-      On_Path        : Boolean := True)
+      On_Path        : Boolean := True;
+      Package_Name   : String := "")
    is
       Program  : constant String := To_String (App.Program);
+      Installed_As : constant String := (if Package_Name = "" then Program else Package_Name);
       Root     : constant String := Full (Staged);
       Programs : constant Dependency_List := +Program & Other_Programs;
       Work     : constant String := Fresh_Work_Folder (Program);
@@ -596,7 +600,7 @@ package body Project_Tools.Packaging is
          --  One list over every program's NEEDED entries, each named once.
          Rpm_Depends : constant Dependency_List := Needed_Libraries (To_String (Dumps));
          Configuration : constant String := Join (Work, "nfpm.yaml");
-         Target        : constant String := Join (Full (Output_Dir), Program & "-" & Version & "-linux-x86_64");
+         Target        : constant String := Join (Full (Output_Dir), Installed_As & "-" & Version & "-linux-x86_64");
       begin
          if Deb_Depends'Length = 0 then
             raise Packaging_Error with "dpkg-shlibdeps named no dependency for " & Program;
@@ -605,7 +609,7 @@ package body Project_Tools.Packaging is
            (Configuration,
             Nfpm_Configuration
               (App, Version, Root, Project_Tools.Files.List_Tree (Root), Extras,
-               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends, Other_Programs, On_Path));
+               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends, Other_Programs, On_Path, Package_Name));
          Ada.Directories.Create_Path (Output_Dir);
          for Format of Dependency_List'[+"deb", +"rpm"] loop
             Run ("nfpm",
