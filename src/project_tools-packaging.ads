@@ -35,6 +35,7 @@ package Project_Tools.Packaging is
       License      : Unbounded_String;
       Deb_Section  : Unbounded_String;
       Mac_Category : Unbounded_String;
+      Mac_Icon     : Unbounded_String;
    end record;
    --  How the packages present an application. Program is the executable's
    --  and the packages' name ("files"); Display_Name the name people see
@@ -42,7 +43,8 @@ package Project_Tools.Packaging is
    --  ("dk.bracke.files"); Summary one line; Description plain text, lines
    --  separated by LF; Maintainer "Name <address>"; License an SPDX
    --  expression; Deb_Section a Debian section ("utils"); Mac_Category a
-   --  LSApplicationCategoryType ("public.app-category.utilities").
+   --  LSApplicationCategoryType ("public.app-category.utilities"); Mac_Icon
+   --  the .icns the .app and its disk image show, "" for macOS' generic one.
 
    type Extra_File is record
       Source      : Unbounded_String;
@@ -132,8 +134,9 @@ package Project_Tools.Packaging is
       Minimum_Version : String)
       return String;
    --  A macOS bundle's Info.plist: the executable, identifier, names,
-   --  versions (Leading_Version for the short one), category and the oldest
-   --  macOS the program runs on.
+   --  versions (Leading_Version for the short one), category, the oldest
+   --  macOS the program runs on, and its icon (Program.icns in Resources)
+   --  when App has a Mac_Icon.
    --  @param App The application.
    --  @param Version The package version.
    --  @param Minimum_Version The oldest macOS ("13.0"), as the binary records it.

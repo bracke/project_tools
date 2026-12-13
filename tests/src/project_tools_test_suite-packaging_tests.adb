@@ -32,7 +32,8 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
       Homepage     => +"https://example.org/demo",
       License      => +"MIT",
       Deb_Section  => +"utils",
-      Mac_Category => +"public.app-category.utilities");
+      Mac_Category => +"public.app-category.utilities",
+      Mac_Icon     => Null_Unbounded_String);
 
    overriding function Name (Item : Version_Test) return AUnit.Message_String is
       pragma Unreferenced (Item);
@@ -175,6 +176,15 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
          Assert (Has (Plist, "<key>CFBundleVersion</key><string>0.1.0-dev-abc1234</string>"), "full version");
          Assert (Has (Plist, "<key>LSMinimumSystemVersion</key><string>13.0</string>"), "minimum macOS");
          Assert (Has (Plist, "<key>CFBundleIdentifier</key><string>dk.example.demo</string>"), "identifier");
+         Assert (not Has (Plist, "CFBundleIconFile"), "no icon named when the app has none");
+      end;
+      declare
+         With_Icon : Packaging.Application := Sample;
+      begin
+         With_Icon.Mac_Icon := +"packaging/macos/demo.icns";
+         Assert (Has (Packaging.Info_Property_List (With_Icon, "1.0", "13.0"),
+                      "<key>CFBundleIconFile</key><string>demo.icns</string>"),
+                 "the icon, by the name it has in Resources");
       end;
       Assert (Has (Rewritten, """library_path"" : ""../../../Frameworks/libMoltenVK.dylib"","),
               "library path replaced in place");

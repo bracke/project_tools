@@ -404,6 +404,9 @@ package body Project_Tools.Packaging is
       Entry_Of ("CFBundleDevelopmentRegion", "en");
       Entry_Of ("CFBundleDisplayName", To_String (App.Display_Name));
       Entry_Of ("CFBundleExecutable", To_String (App.Program));
+      if Length (App.Mac_Icon) > 0 then
+         Entry_Of ("CFBundleIconFile", To_String (App.Program) & ".icns");
+      end if;
       Entry_Of ("CFBundleIdentifier", To_String (App.Identifier));
       Entry_Of ("CFBundleInfoDictionaryVersion", "6.0");
       Entry_Of ("CFBundleName", To_String (App.Display_Name));
@@ -728,6 +731,14 @@ package body Project_Tools.Packaging is
       GNAT.OS_Lib.Set_Executable (Executable);
       Project_Tools.Files.Copy_Filtered_Tree
         (Join (Root, "share"), Join (Contents, "share"), Skip_Entries => [1 .. 0 => <>], Skip_Files => [1 .. 0 => <>]);
+      --  The icon Finder, the Dock and Launchpad show (Info.plist names it),
+      --  and the disk image's volume icon.
+      if Length (App.Mac_Icon) > 0 then
+         Ada.Directories.Create_Path (Join (Contents, "Resources"));
+         Ada.Directories.Copy_File
+           (To_String (App.Mac_Icon), Join (Contents, "Resources/" & Program & ".icns"), "mode=overwrite");
+         Ada.Directories.Copy_File (To_String (App.Mac_Icon), Join (Image, ".VolumeIcon.icns"), "mode=overwrite");
+      end if;
 
       Bundle (Executable);
 
@@ -783,11 +794,34 @@ package body Project_Tools.Packaging is
       Run ("ln", Arguments ([+"-s", +"/Applications", +Join (Image, "Applications")]));
       Ada.Directories.Create_Path (Output_Dir);
       declare
-         Target : constant String := Join (Full (Output_Dir), Program & "-" & Version & "-" & Platform & ".dmg");
+         Target   : constant String := Join (Full (Output_Dir), Program & "-" & Version & "-" & Platform & ".dmg");
+         Writable : constant String := Join (Work, "writable.dmg");
+         Mounted  : constant String := Join (Work, "mounted");
+         Attached : Boolean := False;
       begin
+         --  Made writable first: a volume shows .VolumeIcon.icns only when its
+         --  root carries Finder's custom-icon flag, which SetFile sets on the
+         --  mounted volume. Then compressed into the image that ships.
          Run ("hdiutil",
               Arguments ([+"create", +"-volname", +(To_String (App.Display_Name) & " " & Version),
-                          +"-srcfolder", +Image, +"-ov", +"-format", +"UDZO", +Target]));
+                          +"-srcfolder", +Image, +"-ov", +"-format", +"UDRW", +Writable]));
+         if Length (App.Mac_Icon) > 0 then
+            Ada.Directories.Create_Path (Mounted);
+            Run ("hdiutil", Arguments ([+"attach", +Writable, +"-nobrowse", +"-noautoopen", +"-mountpoint", +Mounted]));
+            Attached := True;
+            begin
+               Run ("SetFile", Arguments ([+"-a", +"C", +Mounted]));
+               Run ("hdiutil", Arguments ([+"detach", +Mounted]));
+               Attached := False;
+            exception
+               when others =>
+                  if Attached then
+                     Run ("hdiutil", Arguments ([+"detach", +"-force", +Mounted]));
+                  end if;
+                  raise;
+            end;
+         end if;
+         Run ("hdiutil", Arguments ([+"convert", +Writable, +"-format", +"UDZO", +"-ov", +"-o", +Target]));
          --  The link to /Applications goes first, so nothing that cleans up
          --  after this can reach through it.
          declare
