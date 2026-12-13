@@ -98,13 +98,15 @@ package Project_Tools.Packaging is
       Deb_Depends     : Dependency_List;
       Deb_Recommends  : Dependency_List;
       Rpm_Depends     : Dependency_List;
-      Rpm_Recommends  : Dependency_List)
+      Rpm_Recommends  : Dependency_List;
+      Other_Programs  : Dependency_List := No_Dependencies)
       return String;
    --  The nfpm configuration both Linux packages are made from. Each file
    --  under Staged/bin and Staged/share installs below /opt/PROGRAM, the
    --  program and the rest of bin/ mode 0755 and everything else 0644; each
    --  file at Staged's root (README.md, licences) in /usr/share/doc/PROGRAM;
-   --  /usr/bin/PROGRAM is a link to the program; then the Extras, 0644.
+   --  /usr/bin/PROGRAM is a link to the program, and /usr/bin/NAME one to
+   --  each of the Other_Programs; then the Extras, 0644.
    --  @param App The application.
    --  @param Version The package version, as nfpm reads it.
    --  @param Staged The staged tree's root.
@@ -114,6 +116,7 @@ package Project_Tools.Packaging is
    --  @param Deb_Recommends The .deb's recommendations.
    --  @param Rpm_Depends The .rpm's requirements.
    --  @param Rpm_Recommends The .rpm's recommendations.
+   --  @param Other_Programs Further programs in Staged/bin to put on PATH.
    --  @return The configuration, as YAML.
 
    function Shared_Library_Dependencies (Shlibdeps_Output : String) return Dependency_List;
@@ -131,7 +134,8 @@ package Project_Tools.Packaging is
    function Info_Property_List
      (App             : Application;
       Version         : String;
-      Minimum_Version : String)
+      Minimum_Version : String;
+      Opens           : String := "")
       return String;
    --  A macOS bundle's Info.plist: the executable, identifier, names,
    --  versions (Leading_Version for the short one), category, the oldest
@@ -140,6 +144,7 @@ package Project_Tools.Packaging is
    --  @param App The application.
    --  @param Version The package version.
    --  @param Minimum_Version The oldest macOS ("13.0"), as the binary records it.
+   --  @param Opens The program the bundle starts, when not App.Program.
    --  @return The property list, as XML.
 
    function With_Library_Path (Manifest : String; Library_Path : String) return String;
@@ -155,10 +160,11 @@ package Project_Tools.Packaging is
       Output_Dir     : String;
       Extras         : Extra_Files := No_Extra_Files;
       Deb_Recommends : Dependency_List := No_Dependencies;
-      Rpm_Recommends : Dependency_List := No_Dependencies);
+      Rpm_Recommends : Dependency_List := No_Dependencies;
+      Other_Programs : Dependency_List := No_Dependencies);
    --  Write PROGRAM-VERSION-linux-x86_64.deb and .rpm to Output_Dir, laid out
    --  as Nfpm_Configuration says. The .deb depends on the packages
-   --  dpkg-shlibdeps names for the program, the .rpm on its libraries by
+   --  dpkg-shlibdeps names for the programs, the .rpm on their libraries by
    --  soname (Needed_Libraries). Needs nfpm, dpkg-shlibdeps and objdump.
    --  @param App The application.
    --  @param Staged The staged tree.
@@ -167,16 +173,21 @@ package Project_Tools.Packaging is
    --  @param Extras Further files to install, such as a desktop entry.
    --  @param Deb_Recommends The .deb's recommendations.
    --  @param Rpm_Recommends The .rpm's recommendations.
+   --  @param Other_Programs Further programs in Staged/bin, such as a
+   --    windowed one beside a command-line one: linked into /usr/bin too,
+   --    and their libraries are depended on as well.
 
    procedure Build_Mac_Disk_Image
      (App        : Application;
       Staged     : String;
       Version    : String;
       Output_Dir : String;
-      Platform   : String);
+      Platform   : String;
+      Opens      : String := "");
    --  Write PROGRAM-VERSION-PLATFORM.dmg to Output_Dir, holding
-   --  DISPLAY_NAME.app and a link to /Applications. The app is the program in
-   --  Contents/MacOS (with any library staged beside it), its data in
+   --  DISPLAY_NAME.app and a link to /Applications. The app is the programs
+   --  of Staged/bin in Contents/MacOS (with any library staged beside them),
+   --  the one it starts PROGRAM or Opens; its data in
    --  Contents/share, and every Homebrew library it loads, with Homebrew's
    --  MoltenVK, in Contents/Frameworks, each loaded through
    --  @executable_path/../Frameworks; MoltenVK's driver manifest is in
@@ -189,6 +200,9 @@ package Project_Tools.Packaging is
    --  @param Version The package version.
    --  @param Output_Dir Where the image goes; created when missing.
    --  @param Platform The name's platform part ("macos-arm64").
+   --  @param Opens The program the app starts, when not PROGRAM (a windowed
+   --    one beside a command-line PROGRAM); PROGRAM must still answer
+   --    --version.
 
    procedure Build_Windows_Installer
      (Script      : String;

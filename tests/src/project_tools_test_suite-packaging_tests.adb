@@ -125,6 +125,21 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
                    & "    type: symlink"),
               "program on PATH");
       Assert (Has (Config, "dst: ""/usr/share/applications/demo.desktop"""), "extra file");
+      Assert (not Has (Config, "/usr/bin/demo-desktop"), "no other program unless named");
+      declare
+         Both : constant String :=
+           Packaging.Nfpm_Configuration
+             (Sample, "0.1.0", "/stage", [+"/stage/bin/demo", +"/stage/bin/demo-desktop"],
+              Packaging.No_Extra_Files, Deb, Packaging.No_Dependencies, Rpm, Packaging.No_Dependencies,
+              Other_Programs => [1 => +"demo-desktop"]);
+      begin
+         Assert (Has (Both, "src: ""/opt/demo/bin/demo""" & LF & "    dst: ""/usr/bin/demo""" & LF
+                      & "    type: symlink"),
+                 "the program still on PATH");
+         Assert (Has (Both, "src: ""/opt/demo/bin/demo-desktop""" & LF & "    dst: ""/usr/bin/demo-desktop"""
+                      & LF & "    type: symlink"),
+                 "the other program on PATH too");
+      end;
       Assert (Has (Config, "  deb:" & LF & "    depends:" & LF & "      - ""libc6 (>= 2.38)"""), "deb depends");
       Assert (Has (Config, "    recommends:" & LF & "      - ""fonts-dejavu-core | fonts-noto-core"""),
               "deb recommends");
@@ -177,6 +192,9 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
          Assert (Has (Plist, "<key>LSMinimumSystemVersion</key><string>13.0</string>"), "minimum macOS");
          Assert (Has (Plist, "<key>CFBundleIdentifier</key><string>dk.example.demo</string>"), "identifier");
          Assert (not Has (Plist, "CFBundleIconFile"), "no icon named when the app has none");
+         Assert (Has (Packaging.Info_Property_List (App, "1.0", "13.0", Opens => "demo-desktop"),
+                      "<key>CFBundleExecutable</key><string>demo-desktop</string>"),
+                 "the app starts the program it opens");
       end;
       declare
          With_Icon : Packaging.Application := Sample;

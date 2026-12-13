@@ -217,7 +217,8 @@ package body Project_Tools.Packaging is
       Deb_Depends     : Dependency_List;
       Deb_Recommends  : Dependency_List;
       Rpm_Depends     : Dependency_List;
-      Rpm_Recommends  : Dependency_List)
+      Rpm_Recommends  : Dependency_List;
+      Other_Programs  : Dependency_List := No_Dependencies)
       return String
    is
       Program : constant String := To_String (App.Program);
@@ -289,6 +290,11 @@ package body Project_Tools.Packaging is
       Line ("  - src: " & Quoted ("/opt/" & Program & "/bin/" & Program));
       Line ("    dst: " & Quoted ("/usr/bin/" & Program));
       Line ("    type: symlink");
+      for Other of Other_Programs loop
+         Line ("  - src: " & Quoted ("/opt/" & Program & "/bin/" & To_String (Other)));
+         Line ("    dst: " & Quoted ("/usr/bin/" & To_String (Other)));
+         Line ("    type: symlink");
+      end loop;
       for Item of Extras loop
          Content (To_String (Item.Source), To_String (Item.Destination), "0644");
       end loop;
@@ -381,7 +387,8 @@ package body Project_Tools.Packaging is
    function Info_Property_List
      (App             : Application;
       Version         : String;
-      Minimum_Version : String)
+      Minimum_Version : String;
+      Opens           : String := "")
       return String
    is
       Result : Unbounded_String;
@@ -403,7 +410,7 @@ package body Project_Tools.Packaging is
       Line ("<dict>");
       Entry_Of ("CFBundleDevelopmentRegion", "en");
       Entry_Of ("CFBundleDisplayName", To_String (App.Display_Name));
-      Entry_Of ("CFBundleExecutable", To_String (App.Program));
+      Entry_Of ("CFBundleExecutable", (if Opens = "" then To_String (App.Program) else Opens));
       if Length (App.Mac_Icon) > 0 then
          Entry_Of ("CFBundleIconFile", To_String (App.Program) & ".icns");
       end if;
@@ -544,16 +551,21 @@ package body Project_Tools.Packaging is
       Output_Dir     : String;
       Extras         : Extra_Files := No_Extra_Files;
       Deb_Recommends : Dependency_List := No_Dependencies;
-      Rpm_Recommends : Dependency_List := No_Dependencies)
+      Rpm_Recommends : Dependency_List := No_Dependencies;
+      Other_Programs : Dependency_List := No_Dependencies)
    is
-      Program : constant String := To_String (App.Program);
-      Root    : constant String := Full (Staged);
-      Binary  : constant String := Join (Root, "bin/" & Program);
-      Work    : constant String := Fresh_Work_Folder (Program);
+      Program  : constant String := To_String (App.Program);
+      Root     : constant String := Full (Staged);
+      Programs : constant Dependency_List := +Program & Other_Programs;
+      Work     : constant String := Fresh_Work_Folder (Program);
+      Each_Tree : Processes.Argument_Vectors.Vector;
+      Dumps     : Unbounded_String;
    begin
-      if not Project_Tools.Files.File_Exists (Binary) then
-         raise Packaging_Error with "the staged tree has no " & Binary;
-      end if;
+      for Name of Programs loop
+         if not Project_Tools.Files.File_Exists (Join (Root, "bin/" & To_String (Name))) then
+            raise Packaging_Error with "the staged tree has no " & Join (Root, "bin/" & To_String (Name));
+         end if;
+      end loop;
 
       --  dpkg-shlibdeps reads a debian/control; a minimal one is enough for
       --  it to name the packages behind each library the program loads. It
@@ -563,29 +575,33 @@ package body Project_Tools.Packaging is
       Ada.Directories.Create_Path (Join (Work, "shlibs/debian"));
       Ada.Directories.Create_Path (Join (Work, "shlibs/tree/DEBIAN"));
       Ada.Directories.Create_Path (Join (Work, "shlibs/tree/bin"));
-      Ada.Directories.Copy_File (Binary, Join (Work, "shlibs/tree/bin/" & Program));
+      Each_Tree.Append (+"-O");
+      Each_Tree.Append (+"--warnings=0");
+      for Name of Programs loop
+         Ada.Directories.Copy_File
+           (Join (Root, "bin/" & To_String (Name)), Join (Work, "shlibs/tree/bin/" & To_String (Name)));
+         Each_Tree.Append (+("-etree/bin/" & To_String (Name)));
+         Append (Dumps, Output_Of ("objdump", Arguments ([+"-p", +Join (Root, "bin/" & To_String (Name))])));
+      end loop;
       Project_Tools.Files.Write_Text_File
         (Join (Work, "shlibs/debian/control"),
          "Source: " & Program & LF & LF & "Package: " & Program & LF & "Architecture: any" & LF);
       declare
          Deb_Depends : constant Dependency_List :=
-           Shared_Library_Dependencies
-             (Output_Of ("dpkg-shlibdeps",
-                         Arguments ([+"-O", +"--warnings=0", +("-etree/bin/" & Program)]),
-                         Join (Work, "shlibs")));
-         Rpm_Depends : constant Dependency_List :=
-           Needed_Libraries (Output_Of ("objdump", Arguments ([+"-p", +Binary])));
+           Shared_Library_Dependencies (Output_Of ("dpkg-shlibdeps", Each_Tree, Join (Work, "shlibs")));
+         --  One list over every program's NEEDED entries, each named once.
+         Rpm_Depends : constant Dependency_List := Needed_Libraries (To_String (Dumps));
          Configuration : constant String := Join (Work, "nfpm.yaml");
          Target        : constant String := Join (Full (Output_Dir), Program & "-" & Version & "-linux-x86_64");
       begin
          if Deb_Depends'Length = 0 then
-            raise Packaging_Error with "dpkg-shlibdeps named no dependency for " & Binary;
+            raise Packaging_Error with "dpkg-shlibdeps named no dependency for " & Program;
          end if;
          Project_Tools.Files.Write_Text_File
            (Configuration,
             Nfpm_Configuration
               (App, Version, Root, Project_Tools.Files.List_Tree (Root), Extras,
-               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends));
+               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends, Other_Programs));
          Ada.Directories.Create_Path (Output_Dir);
          for Format of Dependency_List'[+"deb", +"rpm"] loop
             Run ("nfpm",
@@ -606,7 +622,8 @@ package body Project_Tools.Packaging is
       Staged     : String;
       Version    : String;
       Output_Dir : String;
-      Platform   : String)
+      Platform   : String;
+      Opens      : String := "")
    is
       Program    : constant String := To_String (App.Program);
       Root       : constant String := Full (Staged);
@@ -617,7 +634,12 @@ package body Project_Tools.Packaging is
       Mac_OS     : constant String := Join (Contents, "MacOS");
       Frameworks : constant String := Join (Contents, "Frameworks");
       Drivers    : constant String := Join (Contents, "Resources/vulkan/icd.d");
-      Executable : constant String := Join (Mac_OS, Program);
+      Executable : constant String := Join (Mac_OS, (if Opens = "" then Program else Opens));
+      --  Every program the app holds: what is in MacOS and is no library.
+      function Programs return Project_Tools.Files.Path_List is
+        (Project_Tools.Files.List_Tree (Mac_OS));
+      function Is_Program (Path : String) return Boolean is
+        (not Project_Tools.Text.Ends_With (Path, ".dylib"));
       Brew       : constant String := Trimmed (Output_Of ("brew", Arguments ([+"--prefix"])));
       Loaded_As  : constant String := "@executable_path/../Frameworks/";
 
@@ -687,7 +709,7 @@ package body Project_Tools.Packaging is
                end Each;
             begin
                if Project_Tools.Text.Ends_With (To_String (Item), ".dylib")
-                 or else To_String (Item) = Executable
+                 or else Ada.Directories.Containing_Directory (To_String (Item)) = Mac_OS
                then
                   For_Each_Line (Output_Of ("otool", Arguments ([+"-L", Item])), Each'Access);
                end if;
@@ -725,10 +747,16 @@ package body Project_Tools.Packaging is
       for Item of Project_Tools.Files.List_Tree (Join (Root, "bin")) loop
          Ada.Directories.Copy_File (To_String (Item), Join (Mac_OS, Base_Name (To_String (Item))), "mode=overwrite");
       end loop;
-      if not Project_Tools.Files.File_Exists (Executable) then
-         raise Packaging_Error with "the staged tree has no bin/" & Program;
-      end if;
-      GNAT.OS_Lib.Set_Executable (Executable);
+      for Required of Dependency_List'[+Program, +Base_Name (Executable)] loop
+         if not Project_Tools.Files.File_Exists (Join (Mac_OS, To_String (Required))) then
+            raise Packaging_Error with "the staged tree has no bin/" & To_String (Required);
+         end if;
+      end loop;
+      for Item of Programs loop
+         if Is_Program (To_String (Item)) then
+            GNAT.OS_Lib.Set_Executable (To_String (Item));
+         end if;
+      end loop;
       Project_Tools.Files.Copy_Filtered_Tree
         (Join (Root, "share"), Join (Contents, "share"), Skip_Entries => [1 .. 0 => <>], Skip_Files => [1 .. 0 => <>]);
       --  The icon Finder, the Dock and Launchpad show (Info.plist names it),
@@ -740,7 +768,11 @@ package body Project_Tools.Packaging is
          Ada.Directories.Copy_File (To_String (App.Mac_Icon), Join (Image, ".VolumeIcon.icns"), "mode=overwrite");
       end if;
 
-      Bundle (Executable);
+      for Item of Programs loop
+         if Is_Program (To_String (Item)) then
+            Bundle (To_String (Item));
+         end if;
+      end loop;
 
       --  MoltenVK is not linked but loaded by the Vulkan loader through its
       --  driver manifest: ship both, the manifest naming the copy relative
@@ -777,7 +809,7 @@ package body Project_Tools.Packaging is
       end;
 
       Project_Tools.Files.Write_Text_File
-        (Join (Contents, "Info.plist"), Info_Property_List (App, Version, Minimum_System));
+        (Join (Contents, "Info.plist"), Info_Property_List (App, Version, Minimum_System, Base_Name (Executable)));
       Run ("plutil", Arguments ([+"-lint", +Join (Contents, "Info.plist")]));
 
       --  install_name_tool voided the signatures: sign inside out, each
@@ -785,11 +817,16 @@ package body Project_Tools.Packaging is
       for Item of Project_Tools.Files.List_Tree (Contents, "*.dylib") loop
          Sign (To_String (Item));
       end loop;
+      for Item of Programs loop
+         if Is_Program (To_String (Item)) and then To_String (Item) /= Executable then
+            Sign (To_String (Item));
+         end if;
+      end loop;
       Sign (Executable);
       Sign (Bundle_Dir);
       Run ("codesign", Arguments ([+"--verify", +"--strict", +"--verbose=2", +Bundle_Dir]));
 
-      Run_Program (Program & " --version", Executable, Arguments ([+"--version"]));
+      Run_Program (Program & " --version", Join (Mac_OS, Program), Arguments ([+"--version"]));
 
       Run ("ln", Arguments ([+"-s", +"/Applications", +Join (Image, "Applications")]));
       Ada.Directories.Create_Path (Output_Dir);
