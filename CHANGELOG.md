@@ -19,6 +19,11 @@ what came before is in `git log`, where each message says what changed and why.
   each time, before it gives up: on a busy Mac it fails now and then with
   "Resource busy" while the disk-image service is still busy, and the same
   command then succeeds. One such failure had stopped a release's `.dmg`.
+- The `.dmg`'s writable image is attached and detached by its disk device
+  (`/dev/diskN`), and a detach that fails is tried again with `-force`. A
+  detach could unmount the volume and still fail to eject the disk with
+  "Resource busy", after which retrying by mount point only found the mount
+  point gone.
 
 ### Added
 

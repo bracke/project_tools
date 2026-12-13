@@ -1,5 +1,6 @@
 with Ada.Characters.Latin_1;
 with Ada.Directories;
+with Ada.Strings.Fixed;
 with Ada.Text_IO;
 
 with GNAT.OS_Lib;
@@ -529,6 +530,74 @@ package body Project_Tools.Packaging is
       end loop;
    end Run_Hdiutil;
 
+   --  Attach the disk image Image at Mount_Point, trying again as Run_Hdiutil
+   --  does, and return the whole disk's device (/dev/diskN): what Detach_Disk
+   --  ejects, since the mount point is gone once a detach has unmounted it.
+   function Attach_Disk (Image, Mount_Point : String) return String is
+      Attempts : constant := 5;
+   begin
+      for Attempt in 1 .. Attempts loop
+         declare
+            Output : Unbounded_String;
+            Status : constant Integer :=
+              Processes.Run_Status
+                ("hdiutil", ".", Command ("hdiutil"),
+                 Arguments ([+"attach", +Image, +"-nobrowse", +"-noautoopen", +"-mountpoint", +Mount_Point]),
+                 Output, Quiet => True);
+            Text  : constant String := To_String (Output);
+            First : constant Natural := Ada.Strings.Fixed.Index (Text, "/dev/disk");
+         begin
+            if Status = 0 and then First > 0 then
+               declare
+                  Last : Natural := First;
+               begin
+                  while Last < Text'Last
+                    and then Text (Last + 1) not in ' ' | ASCII.HT | ASCII.LF | ASCII.CR
+                  loop
+                     Last := Last + 1;
+                  end loop;
+                  return Text (First .. Last);
+               end;
+            elsif Attempt = Attempts then
+               raise Packaging_Error with
+                 "hdiutil attach failed (exit status" & Status'Image & ") after" & Attempts'Image & " attempts";
+            end if;
+            Ada.Text_IO.Put_Line ("hdiutil attach failed; trying again");
+            delay Duration (5 * Attempt);
+         end;
+      end loop;
+      raise Packaging_Error with "hdiutil attach failed";
+   end Attach_Disk;
+
+   --  Eject the disk Device, trying again with -force when the disk-image
+   --  service answers "Resource busy": that answer can come after the
+   --  volume is already unmounted, so the device, not the mount point, is
+   --  what a second attempt names.
+   procedure Detach_Disk (Device : String) is
+      Attempts : constant := 5;
+   begin
+      for Attempt in 1 .. Attempts loop
+         declare
+            Status : constant Integer :=
+              Processes.Run_Status
+                ("hdiutil", ".", Command ("hdiutil"),
+                 (if Attempt = 1 then Arguments ([+"detach", +Device])
+                  else Arguments ([+"detach", +"-force", +Device])),
+                 Quiet => True);
+         begin
+            if Status = 0 then
+               return;
+            elsif Attempt = Attempts then
+               raise Packaging_Error with
+                 "hdiutil detach " & Device & " failed (exit status" & Status'Image & ") after"
+                 & Attempts'Image & " attempts";
+            end if;
+            Ada.Text_IO.Put_Line ("hdiutil detach " & Device & " failed; trying again with -force");
+            delay Duration (5 * Attempt);
+         end;
+      end loop;
+   end Detach_Disk;
+
    --  What the command Name from PATH prints, run in Dir.
    function Output_Of
      (Name : String;
@@ -878,16 +947,17 @@ package body Project_Tools.Packaging is
                           +"-srcfolder", +Image, +"-ov", +"-format", +"UDRW", +Writable]));
          if Length (App.Mac_Icon) > 0 then
             Ada.Directories.Create_Path (Mounted);
-            Run_Hdiutil (Arguments ([+"attach", +Writable, +"-nobrowse", +"-noautoopen", +"-mountpoint", +Mounted]));
-            Attached := True;
+            declare
+               Device : constant String := Attach_Disk (Writable, Mounted);
             begin
+               Attached := True;
                Run ("SetFile", Arguments ([+"-a", +"C", +Mounted]));
-               Run_Hdiutil (Arguments ([+"detach", +Mounted]));
+               Detach_Disk (Device);
                Attached := False;
             exception
                when others =>
                   if Attached then
-                     Run_Hdiutil (Arguments ([+"detach", +"-force", +Mounted]));
+                     Detach_Disk (Device);
                   end if;
                   raise;
             end;
