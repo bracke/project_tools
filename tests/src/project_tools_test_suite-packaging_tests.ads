@@ -18,4 +18,8 @@ package Project_Tools_Test_Suite.Packaging_Tests is
    overriding function Name (Item : Mac_Bundle_Test) return AUnit.Message_String;
    overriding procedure Run_Test (Item : in out Mac_Bundle_Test);
 
+   type Link_Safe_Cleanup_Test is new AUnit.Simple_Test_Cases.Test_Case with null record;
+   overriding function Name (Item : Link_Safe_Cleanup_Test) return AUnit.Message_String;
+   overriding procedure Run_Test (Item : in out Link_Safe_Cleanup_Test);
+
 end Project_Tools_Test_Suite.Packaging_Tests;

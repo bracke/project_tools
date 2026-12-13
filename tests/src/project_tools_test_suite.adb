@@ -195,6 +195,7 @@ package body Project_Tools_Test_Suite is
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Version_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Linux_Package_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Mac_Bundle_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Link_Safe_Cleanup_Test));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_Text_Contains)));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_Text_Count)));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_File_Exists)));

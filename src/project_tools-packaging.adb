@@ -505,6 +505,16 @@ package body Project_Tools.Packaging is
       return To_String (Output);
    end Output_Of;
 
+   --  Delete a work folder without following the symbolic links in it: the
+   --  .dmg's folder holds a link to /Applications, and
+   --  Ada.Directories.Delete_Tree descends through a link and deletes what it
+   --  points at. Project_Tools.Files.Delete_Tree removes a link, never its
+   --  target.
+   procedure Remove_Folder (Folder : String) is
+   begin
+      Project_Tools.Files.Delete_Tree (Folder);
+   end Remove_Folder;
+
    --  A new, empty working folder for one build.
    function Fresh_Work_Folder (Name : String) return String is
       Folder : constant String :=
@@ -512,19 +522,10 @@ package body Project_Tools.Packaging is
               "project_tools-packaging-" & Name & "-"
               & Trimmed (Integer'Image (GNAT.OS_Lib.Pid_To_Integer (GNAT.OS_Lib.Current_Process_Id))));
    begin
-      if Ada.Directories.Exists (Folder) then
-         Ada.Directories.Delete_Tree (Folder);
-      end if;
+      Remove_Folder (Folder);
       Ada.Directories.Create_Path (Folder);
       return Folder;
    end Fresh_Work_Folder;
-
-   procedure Remove_Folder (Folder : String) is
-   begin
-      if Ada.Directories.Exists (Folder) then
-         Ada.Directories.Delete_Tree (Folder);
-      end if;
-   end Remove_Folder;
 
    function Full (Path : String) return String is
      (Without_Trailing_Separator (Ada.Directories.Full_Name (Path)));
@@ -787,6 +788,16 @@ package body Project_Tools.Packaging is
          Run ("hdiutil",
               Arguments ([+"create", +"-volname", +(To_String (App.Display_Name) & " " & Version),
                           +"-srcfolder", +Image, +"-ov", +"-format", +"UDZO", +Target]));
+         --  The link to /Applications goes first, so nothing that cleans up
+         --  after this can reach through it.
+         declare
+            Removed : Boolean;
+         begin
+            GNAT.OS_Lib.Delete_File (Join (Image, "Applications"), Removed);
+            if not Removed then
+               raise Packaging_Error with "could not remove the image folder's link to /Applications";
+            end if;
+         end;
          Ada.Text_IO.Put_Line ("wrote " & Target);
       end;
       Remove_Folder (Work);

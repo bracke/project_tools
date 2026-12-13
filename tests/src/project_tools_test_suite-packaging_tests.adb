@@ -1,10 +1,12 @@
 with Ada.Characters.Latin_1;
+with Ada.Directories;
 with Ada.Strings.Unbounded;
 
 with AUnit.Assertions;
 
 with Project_Tools.Files;
 with Project_Tools.Packaging;
+with Project_Tools.Processes;
 with Project_Tools.Text;
 
 package body Project_Tools_Test_Suite.Packaging_Tests is
@@ -189,6 +191,44 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
          end;
          Assert (Raised, "a manifest without library_path is refused");
       end;
+   end Run_Test;
+
+   overriding function Name (Item : Link_Safe_Cleanup_Test) return AUnit.Message_String is
+      pragma Unreferenced (Item);
+   begin
+      return AUnit.Format ("Packaging cleanup keeps what a link points at");
+   end Name;
+
+   --  The .dmg's work folder holds a link to /Applications. It is removed with
+   --  Project_Tools.Files.Delete_Tree, which must take the link and leave its
+   --  target -- Ada.Directories.Delete_Tree empties the target.
+   overriding procedure Run_Test (Item : in out Link_Safe_Cleanup_Test) is
+      pragma Unreferenced (Item);
+      Root    : constant String := Project_Tools.Files.Join (Project_Tools.Files.Temp_Dir, "pt-link-cleanup");
+      Outside : constant String := Project_Tools.Files.Join (Root, "outside");
+      Work    : constant String := Project_Tools.Files.Join (Root, "work");
+      Kept    : constant String := Project_Tools.Files.Join (Outside, "keep.txt");
+      Ln      : constant String := Project_Tools.Processes.Locate_Command ("ln");
+   begin
+      if Ln = "" then
+         --  No ln (Windows): nothing here makes such a link.
+         return;
+      end if;
+      Project_Tools.Files.Delete_Tree (Root);
+      Ada.Directories.Create_Path (Outside);
+      Ada.Directories.Create_Path (Project_Tools.Files.Join (Work, "dmg"));
+      Project_Tools.Files.Write_Text_File (Kept, "keep");
+      Assert
+        (Project_Tools.Processes.Run_Status
+           ("ln", Root, Ln,
+            Project_Tools.Processes.Arguments
+              ([+"-s", +Outside, +Project_Tools.Files.Join (Work, "dmg/Applications")]),
+            Quiet => True) = 0,
+         "the link is made");
+      Project_Tools.Files.Delete_Tree (Work);
+      Assert (not Ada.Directories.Exists (Work), "the work folder is gone");
+      Assert (Ada.Directories.Exists (Kept), "the link's target and its file are kept");
+      Project_Tools.Files.Delete_Tree (Root);
    end Run_Test;
 
 end Project_Tools_Test_Suite.Packaging_Tests;
