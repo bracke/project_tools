@@ -106,6 +106,13 @@ tools/bin/check_generated_artifacts "catalogs up to date" \
 
 `Project_Tools.Processes` contains wrappers around `GNAT.OS_Lib.Spawn` for running a program in a selected directory, either failing the current tool or returning the child status.
 
+`Project_Tools.Packaging` builds an application's installers from the staged
+tree its archive is made from: a `.deb` and an `.rpm` (through nfpm), a macOS
+`.app` in a `.dmg` carrying its Homebrew libraries and MoltenVK, and a Windows
+setup program (through Inno Setup). It runs the platforms' own tools without a
+shell and raises `Packaging_Error` naming the step that failed; the
+application's names, texts and extra files come from the caller's tools crate.
+
 `Project_Tools.Ada_Source` contains Ada identifier/reserved-word helpers,
 public-spec GNATdoc tag enforcement, allowed-with-clause checks, and reusable
 source-token scans for check programs. `First_Source_File_With_Code_Token`

@@ -15,6 +15,20 @@ what came before is in `git log`, where each message says what changed and why.
 
 ### Added
 
+- **`Project_Tools.Packaging`**: installers for an application from the staged
+  tree its archive is made from -- `Build_Linux_Packages` (a .deb and an .rpm
+  through nfpm, installing under `/opt/PROGRAM` with `/usr/bin/PROGRAM` a link,
+  the .deb's dependencies from dpkg-shlibdeps and the .rpm's by soname),
+  `Build_Mac_Disk_Image` (an ad-hoc-signed `.app` in a `.dmg`, carrying the
+  Homebrew libraries it loads and MoltenVK with its driver manifest) and
+  `Build_Windows_Installer` (an Inno Setup script compiled with the version and
+  paths as defines). The text parts -- `Nfpm_Configuration`,
+  `Info_Property_List`, `With_Library_Path`, `Shared_Library_Dependencies`,
+  `Needed_Libraries`, `Leading_Version`, `Windows_File_Version` and
+  `Manifest_Value` -- are public and tested. The application's names, texts
+  and extra files stay in the caller: launcher's and files' shell scripts
+  became a small `package_installers` program each.
+
 - **`Project_Tools.Ada_Source.Tokens`**: one Ada lexer for checks that must not
   be fooled by a comment or a literal. `Tokens_Of` gives the words, literals
   and delimiters with their lines; `Without_Comments` gives the source with its

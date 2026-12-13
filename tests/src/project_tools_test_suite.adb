@@ -19,6 +19,7 @@ with Project_Tools_Test_Suite.Support;
 with Project_Tools_Test_Suite.Files_Tests;
 with Project_Tools_Test_Suite.Processes_Tests;
 with Project_Tools_Test_Suite.Checks_Tests;
+with Project_Tools_Test_Suite.Packaging_Tests;
 
 package body Project_Tools_Test_Suite is
    use AUnit.Assertions;
@@ -191,6 +192,9 @@ package body Project_Tools_Test_Suite is
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Files_Tests.Gcov_Helper_Test));
       Result.Add_Test
         (Test_Case_Access'(new Project_Tools_Test_Suite.Files_Tests.Ada_Source_Query_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Version_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Linux_Package_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Packaging_Tests.Mac_Bundle_Test));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_Text_Contains)));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_Text_Count)));
       Result.Add_Test (Test_Case_Access'(new Focused_Test (Area => Focus_File_Exists)));

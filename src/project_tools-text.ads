@@ -64,4 +64,5 @@ package Project_Tools.Text is
    --  lines, and a final LF starts none.
    --  @param Text Line-feed separated text.
    --  @param Visit Called once per line, in order.
+   --  @param Number Visit's second parameter: the line's number, counting from 1.
 end Project_Tools.Text;
