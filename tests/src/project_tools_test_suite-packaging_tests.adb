@@ -126,6 +126,11 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
               "program on PATH");
       Assert (Has (Config, "dst: ""/usr/share/applications/demo.desktop"""), "extra file");
       Assert (not Has (Config, "/usr/bin/demo-desktop"), "no other program unless named");
+      Assert (not Has (Packaging.Nfpm_Configuration
+                         (Sample, "0.1.0", "/stage", Files, Packaging.No_Extra_Files, Deb,
+                          Packaging.No_Dependencies, Rpm, Packaging.No_Dependencies, On_Path => False),
+                       "/usr/bin/"),
+              "off PATH: no /usr/bin link at all");
       declare
          Both : constant String :=
            Packaging.Nfpm_Configuration

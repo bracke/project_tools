@@ -218,7 +218,8 @@ package body Project_Tools.Packaging is
       Deb_Recommends  : Dependency_List;
       Rpm_Depends     : Dependency_List;
       Rpm_Recommends  : Dependency_List;
-      Other_Programs  : Dependency_List := No_Dependencies)
+      Other_Programs  : Dependency_List := No_Dependencies;
+      On_Path         : Boolean := True)
       return String
    is
       Program : constant String := To_String (App.Program);
@@ -287,9 +288,11 @@ package body Project_Tools.Packaging is
             end;
          end;
       end loop;
-      Line ("  - src: " & Quoted ("/opt/" & Program & "/bin/" & Program));
-      Line ("    dst: " & Quoted ("/usr/bin/" & Program));
-      Line ("    type: symlink");
+      if On_Path then
+         Line ("  - src: " & Quoted ("/opt/" & Program & "/bin/" & Program));
+         Line ("    dst: " & Quoted ("/usr/bin/" & Program));
+         Line ("    type: symlink");
+      end if;
       for Other of Other_Programs loop
          Line ("  - src: " & Quoted ("/opt/" & Program & "/bin/" & To_String (Other)));
          Line ("    dst: " & Quoted ("/usr/bin/" & To_String (Other)));
@@ -552,7 +555,8 @@ package body Project_Tools.Packaging is
       Extras         : Extra_Files := No_Extra_Files;
       Deb_Recommends : Dependency_List := No_Dependencies;
       Rpm_Recommends : Dependency_List := No_Dependencies;
-      Other_Programs : Dependency_List := No_Dependencies)
+      Other_Programs : Dependency_List := No_Dependencies;
+      On_Path        : Boolean := True)
    is
       Program  : constant String := To_String (App.Program);
       Root     : constant String := Full (Staged);
@@ -601,7 +605,7 @@ package body Project_Tools.Packaging is
            (Configuration,
             Nfpm_Configuration
               (App, Version, Root, Project_Tools.Files.List_Tree (Root), Extras,
-               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends, Other_Programs));
+               Deb_Depends, Deb_Recommends, Rpm_Depends, Rpm_Recommends, Other_Programs, On_Path));
          Ada.Directories.Create_Path (Output_Dir);
          for Format of Dependency_List'[+"deb", +"rpm"] loop
             Run ("nfpm",
