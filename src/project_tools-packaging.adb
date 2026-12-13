@@ -503,6 +503,32 @@ package body Project_Tools.Packaging is
       Run_Program (Name, Command (Name), Args, Dir);
    end Run;
 
+   --  Run hdiutil, again after a pause when it fails: on a busy Mac (a CI
+   --  runner most of all) it fails now and then with "Resource busy" while
+   --  the disk-image service is still busy with an earlier image, and the
+   --  same command then succeeds. Packaging_Error after the last attempt.
+   procedure Run_Hdiutil (Args : Processes.Argument_Vectors.Vector) is
+      Attempts : constant := 5;
+   begin
+      for Attempt in 1 .. Attempts loop
+         declare
+            Status : constant Integer :=
+              Processes.Run_Status ("hdiutil", ".", Command ("hdiutil"), Args, Quiet => True);
+         begin
+            if Status = 0 then
+               return;
+            elsif Attempt = Attempts then
+               raise Packaging_Error with
+                 "hdiutil failed (exit status" & Status'Image & ") after" & Attempts'Image & " attempts";
+            end if;
+            Ada.Text_IO.Put_Line
+              ("hdiutil failed (exit status" & Status'Image & "); trying again, attempt"
+               & Natural'Image (Attempt + 1) & " of" & Attempts'Image);
+            delay Duration (5 * Attempt);
+         end;
+      end loop;
+   end Run_Hdiutil;
+
    --  What the command Name from PATH prints, run in Dir.
    function Output_Of
      (Name : String;
@@ -847,26 +873,26 @@ package body Project_Tools.Packaging is
          --  Made writable first: a volume shows .VolumeIcon.icns only when its
          --  root carries Finder's custom-icon flag, which SetFile sets on the
          --  mounted volume. Then compressed into the image that ships.
-         Run ("hdiutil",
+         Run_Hdiutil (
               Arguments ([+"create", +"-volname", +(To_String (App.Display_Name) & " " & Version),
                           +"-srcfolder", +Image, +"-ov", +"-format", +"UDRW", +Writable]));
          if Length (App.Mac_Icon) > 0 then
             Ada.Directories.Create_Path (Mounted);
-            Run ("hdiutil", Arguments ([+"attach", +Writable, +"-nobrowse", +"-noautoopen", +"-mountpoint", +Mounted]));
+            Run_Hdiutil (Arguments ([+"attach", +Writable, +"-nobrowse", +"-noautoopen", +"-mountpoint", +Mounted]));
             Attached := True;
             begin
                Run ("SetFile", Arguments ([+"-a", +"C", +Mounted]));
-               Run ("hdiutil", Arguments ([+"detach", +Mounted]));
+               Run_Hdiutil (Arguments ([+"detach", +Mounted]));
                Attached := False;
             exception
                when others =>
                   if Attached then
-                     Run ("hdiutil", Arguments ([+"detach", +"-force", +Mounted]));
+                     Run_Hdiutil (Arguments ([+"detach", +"-force", +Mounted]));
                   end if;
                   raise;
             end;
          end if;
-         Run ("hdiutil", Arguments ([+"convert", +Writable, +"-format", +"UDZO", +"-ov", +"-o", +Target]));
+         Run_Hdiutil (Arguments ([+"convert", +Writable, +"-format", +"UDZO", +"-ov", +"-o", +Target]));
          --  The link to /Applications goes first, so nothing that cleans up
          --  after this can reach through it.
          declare

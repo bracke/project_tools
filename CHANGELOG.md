@@ -13,6 +13,13 @@ what came before is in `git log`, where each message says what changed and why.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Project_Tools.Packaging` runs `hdiutil` up to five times, pausing longer
+  each time, before it gives up: on a busy Mac it fails now and then with
+  "Resource busy" while the disk-image service is still busy, and the same
+  command then succeeds. One such failure had stopped a release's `.dmg`.
+
 ### Added
 
 - **`Project_Tools.Packaging`**: installers for an application from the staged
