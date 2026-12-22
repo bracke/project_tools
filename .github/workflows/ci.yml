@@ -51,7 +51,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gnatprove-
       - name: Run GNATprove
-        # alr exec -- gnatprove -P project_tools.gpr --level=0 --mode=check, plus -j0,
+        # alr exec -- gnatprove -P project_tools.gpr --level=0 --mode=check, plus -j4,
         # Z3-first prover order and the proof cache; see tools/src/run_gnatprove.adb.
         run: ./tools/bin/run_gnatprove
       - name: Build tests

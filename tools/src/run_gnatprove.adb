@@ -2,7 +2,8 @@
 --  root: alr exec -- gnatprove -P project_tools.gpr --level=0 --mode=check.
 --
 --  Speed switches on top of that:
---  * -j0 uses every core (gnatprove defaults to one).
+--  * -j4 runs four provers at once (gnatprove defaults to one); not -j0:
+--    every core at once exhausted memory on a development machine.
 --  * --prover=z3,cvc5,altergo: Z3 settles the nonlinear-arithmetic checks
 --    CVC5 can spend thousands of steps on, CVC5 follows for the rest, and
 --    Alt-Ergo stays last, where its fast failures cost nothing.
@@ -35,7 +36,7 @@ begin
           [new String'("exec"), new String'("--"), new String'("gnatprove"),
            new String'("-P"), new String'("project_tools.gpr"),
            new String'("--level=0"), new String'("--mode=check"),
-           new String'("-j0"), new String'("--prover=z3,cvc5,altergo"),
+           new String'("-j4"), new String'("--prover=z3,cvc5,altergo"),
            new String'("--memcached-server=file:" & Cache)]);
    if Status /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
