@@ -189,6 +189,7 @@ package body Project_Tools.Gcov is
       Result : Coverage_Summary;
       Start  : Positive := Output'First;
       Accept_Current_File : Boolean := File_Prefix = "";
+      Seen_File           : Boolean := False;
 
       procedure Inspect_Line (Line : String) is
       begin
@@ -215,9 +216,16 @@ package body Project_Tools.Gcov is
                     and then Line
                       (Path_First .. Path_First + File_Prefix'Length - 1) =
                         File_Prefix);
+               Seen_File := True;
             end;
          elsif Accept_Current_File then
             Add_Line (Line, Result);
+            --  A file's own total is the first "Lines executed:" line after its "File" line. gcov ends its
+            --  output with an overall "Lines executed:" line that follows no "File" line: it is not the
+            --  last file's, and counting it would add the whole run a second time.
+            if Seen_File and then Ada.Strings.Fixed.Index (Line, "Lines executed:") > 0 then
+               Accept_Current_File := False;
+            end if;
          end if;
       end Inspect_Line;
    begin

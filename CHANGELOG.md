@@ -15,6 +15,12 @@ what came before is in `git log`, where each message says what changed and why.
 
 ### Fixed
 
+- `Project_Tools.Gcov.Parse_Lines_Executed_Output` no longer credits gcov's
+  closing overall "Lines executed:" line, which follows no "File" line, to the
+  last file read. With a prefix that accepted that file, the whole run's total
+  was added a second time; each file now contributes only the first
+  "Lines executed:" line after its "File" line. Output with no "File" lines is
+  still summed line by line.
 - `Project_Tools.Packaging` runs `hdiutil` up to five times, pausing longer
   each time, before it gives up: on a busy Mac it fails now and then with
   "Resource busy" while the disk-image service is still busy, and the same

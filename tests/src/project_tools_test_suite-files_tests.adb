@@ -1009,6 +1009,22 @@ package body Project_Tools_Test_Suite.Files_Tests is
         "File '/tmp/runtime/b.adb'" & ASCII.LF &
         "Lines executed:50.00% of 10" & ASCII.LF &
         "No executable lines" & ASCII.LF;
+      --  gcov over several files ends with an overall total that follows no "File" line.
+      With_Total : constant String :=
+        "File '/tmp/project/src/a.adb'" & ASCII.LF &
+        "Lines executed:75.00% of 20" & ASCII.LF &
+        "Creating 'a.adb.gcov'" & ASCII.LF & ASCII.LF &
+        "File '/tmp/project/src/c.adb'" & ASCII.LF &
+        "Lines executed:100.00% of 4" & ASCII.LF &
+        "Creating 'c.adb.gcov'" & ASCII.LF & ASCII.LF &
+        "Lines executed:79.17% of 24" & ASCII.LF;
+      Totalled : constant Project_Tools.Gcov.Coverage_Summary :=
+        Project_Tools.Gcov.Parse_Lines_Executed_Output (With_Total, "/tmp/project/src/");
+      Totalled_All : constant Project_Tools.Gcov.Coverage_Summary :=
+        Project_Tools.Gcov.Parse_Lines_Executed_Output (With_Total);
+      Bare : constant Project_Tools.Gcov.Coverage_Summary :=
+        Project_Tools.Gcov.Parse_Lines_Executed_Output
+          ("Lines executed:50.00% of 10" & ASCII.LF & "Lines executed:100.00% of 2" & ASCII.LF);
       Summary : constant Project_Tools.Gcov.Coverage_Summary :=
         Project_Tools.Gcov.Parse_Lines_Executed_Output (Output);
       Filtered : constant Project_Tools.Gcov.Coverage_Summary :=
@@ -1034,6 +1050,16 @@ package body Project_Tools_Test_Suite.Files_Tests is
       Assert
         (Project_Tools.Gcov.Total_Lines (Filtered) = 20,
          "filtered coverage excludes nonmatching files");
+      Assert
+        (Project_Tools.Gcov.Total_Lines (Totalled) = 24
+         and then Project_Tools.Gcov.Covered_Lines (Totalled) = 19,
+         "gcov's closing overall total is not credited to the last file");
+      Assert
+        (Project_Tools.Gcov.Total_Lines (Totalled_All) = 24,
+         "without a prefix the closing total is not counted twice either");
+      Assert
+        (Project_Tools.Gcov.Total_Lines (Bare) = 12,
+         "output without File lines still sums every Lines executed line");
 
       Project_Tools.Gcov.Require_Minimum_Line_Coverage
         (Errors, Summary, 6_000, 30, Quiet => True);

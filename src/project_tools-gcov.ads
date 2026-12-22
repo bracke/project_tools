@@ -12,7 +12,9 @@ package Project_Tools.Gcov is
      (Output : String) return Coverage_Summary;
    --  Parse gcov output containing one or more
    --  "Lines executed:NN.NN% of NNN" lines and return the summed executable
-   --  line totals. Malformed lines are ignored.
+   --  line totals. Malformed lines are ignored. Once a "File '...'" line has
+   --  been seen, only the first such line after each "File" line counts (see
+   --  the overload with File_Prefix).
    --  @param Output Captured gcov standard output.
    --  @return Summed line coverage summary.
 
@@ -20,7 +22,11 @@ package Project_Tools.Gcov is
      (Output      : String;
       File_Prefix : String) return Coverage_Summary;
    --  Parse gcov output and sum only files whose latest "File '...'" line
-   --  starts with File_Prefix. An empty prefix accepts every file.
+   --  starts with File_Prefix. An empty prefix accepts every file. Each file
+   --  contributes the first "Lines executed:" line after its "File" line;
+   --  later ones, such as the overall total gcov prints at the end, are not
+   --  credited to it. Before the first "File" line, an empty prefix sums
+   --  every "Lines executed:" line.
    --  @param Output Captured gcov standard output.
    --  @param File_Prefix Required source path prefix, or empty to accept all.
    --  @return Filtered summed line coverage summary.
