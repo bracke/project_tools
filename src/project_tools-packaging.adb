@@ -394,7 +394,8 @@ package body Project_Tools.Packaging is
      (App             : Application;
       Version         : String;
       Minimum_Version : String;
-      Opens           : String := "")
+      Opens           : String := "";
+      Documents       : Document_Types := No_Documents)
       return String
    is
       Result : Unbounded_String;
@@ -429,6 +430,38 @@ package body Project_Tools.Packaging is
       Entry_Of ("LSApplicationCategoryType", To_String (App.Mac_Category));
       Entry_Of ("LSMinimumSystemVersion", Minimum_Version);
       Line ("  <key>NSHighResolutionCapable</key><true/>");
+      if Documents'Length > 0 then
+         Line ("  <key>CFBundleDocumentTypes</key>");
+         Line ("  <array>");
+         for Kind of Documents loop
+            Line ("    <dict>");
+            Line ("      <key>CFBundleTypeName</key><string>" & Xml_Text (To_String (Kind.Name)) & "</string>");
+            Line ("      <key>CFBundleTypeRole</key><string>Viewer</string>");
+            Line ("      <key>LSHandlerRank</key><string>Alternate</string>");
+            Line ("      <key>LSItemContentTypes</key><array><string>" & Xml_Text (To_String (Kind.Content_Type))
+                  & "</string></array>");
+            Line ("    </dict>");
+         end loop;
+         Line ("  </array>");
+         Line ("  <key>UTImportedTypeDeclarations</key>");
+         Line ("  <array>");
+         for Kind of Documents loop
+            Line ("    <dict>");
+            Line ("      <key>UTTypeIdentifier</key><string>" & Xml_Text (To_String (Kind.Content_Type)) & "</string>");
+            Line ("      <key>UTTypeDescription</key><string>" & Xml_Text (To_String (Kind.Name)) & "</string>");
+            Line ("      <key>UTTypeConformsTo</key><array><string>" & Xml_Text (To_String (Kind.Conforms_To))
+                  & "</string></array>");
+            Line ("      <key>UTTypeTagSpecification</key>");
+            Line ("      <dict>");
+            Line ("        <key>public.filename-extension</key><array><string>"
+                  & Xml_Text (To_String (Kind.Extension)) & "</string></array>");
+            Line ("        <key>public.mime-type</key><array><string>" & Xml_Text (To_String (Kind.MIME_Type))
+                  & "</string></array>");
+            Line ("      </dict>");
+            Line ("    </dict>");
+         end loop;
+         Line ("  </array>");
+      end if;
       Line ("</dict>");
       Line ("</plist>");
       return To_String (Result);
@@ -726,7 +759,8 @@ package body Project_Tools.Packaging is
       Version    : String;
       Output_Dir : String;
       Platform   : String;
-      Opens      : String := "")
+      Opens      : String := "";
+      Documents  : Document_Types := No_Documents)
    is
       Program    : constant String := To_String (App.Program);
       Root       : constant String := Full (Staged);
@@ -912,7 +946,8 @@ package body Project_Tools.Packaging is
       end;
 
       Project_Tools.Files.Write_Text_File
-        (Join (Contents, "Info.plist"), Info_Property_List (App, Version, Minimum_System, Base_Name (Executable)));
+        (Join (Contents, "Info.plist"),
+         Info_Property_List (App, Version, Minimum_System, Base_Name (Executable), Documents));
       Run ("plutil", Arguments ([+"-lint", +Join (Contents, "Info.plist")]));
 
       --  install_name_tool voided the signatures: sign inside out, each

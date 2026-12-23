@@ -208,9 +208,32 @@ package body Project_Tools_Test_Suite.Packaging_Tests is
          Assert (Has (Plist, "<key>LSMinimumSystemVersion</key><string>13.0</string>"), "minimum macOS");
          Assert (Has (Plist, "<key>CFBundleIdentifier</key><string>dk.example.demo</string>"), "identifier");
          Assert (not Has (Plist, "CFBundleIconFile"), "no icon named when the app has none");
+         Assert (not Has (Plist, "CFBundleDocumentTypes") and then not Has (Plist, "UTImportedTypeDeclarations"),
+                 "no document types unless asked for");
          Assert (Has (Packaging.Info_Property_List (App, "1.0", "13.0", Opens => "demo-desktop"),
                       "<key>CFBundleExecutable</key><string>demo-desktop</string>"),
                  "the app starts the program it opens");
+      end;
+      declare
+         Book : constant Packaging.Document_Types :=
+           [1 => (Name => +"EPUB <book>", Content_Type => +"org.idpf.epub-container",
+                  Conforms_To => +"public.zip-archive", Extension => +"epub", MIME_Type => +"application/epub+zip")];
+         Plist : constant String := Packaging.Info_Property_List (Sample, "1.0", "13.0", Documents => Book);
+      begin
+         Assert (Has (Plist, "<key>CFBundleDocumentTypes</key>"), "document types declared");
+         Assert (Has (Plist, "<key>CFBundleTypeName</key><string>EPUB &lt;book&gt;</string>"), "escaped type name");
+         Assert (Has (Plist, "<key>CFBundleTypeRole</key><string>Viewer</string>"), "a viewer");
+         Assert (Has (Plist, "<key>LSHandlerRank</key><string>Alternate</string>"), "never the default");
+         Assert (Has (Plist, "<key>LSItemContentTypes</key><array><string>org.idpf.epub-container</string></array>"),
+                 "by its uniform type");
+         Assert (Has (Plist, "<key>UTTypeIdentifier</key><string>org.idpf.epub-container</string>"), "type imported");
+         Assert (Has (Plist, "<key>UTTypeConformsTo</key><array><string>public.zip-archive</string></array>"),
+                 "what it conforms to");
+         Assert (Has (Plist, "<key>public.filename-extension</key><array><string>epub</string></array>"),
+                 "its extension");
+         Assert (Has (Plist, "<key>public.mime-type</key><array><string>application/epub+zip</string></array>"),
+                 "its MIME type");
+         Assert (Has (Plist, "</array>" & ASCII.LF & "</dict>" & ASCII.LF & "</plist>"), "inside the top dictionary");
       end;
       declare
          With_Icon : Packaging.Application := Sample;

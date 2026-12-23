@@ -135,11 +135,30 @@ package Project_Tools.Packaging is
    --  @param Objdump_Output What objdump -p printed for the program.
    --  @return One requirement per NEEDED entry, in order, without repeats.
 
+   type Document_Type is record
+      Name         : Unbounded_String;
+      Content_Type : Unbounded_String;
+      Conforms_To  : Unbounded_String;
+      Extension    : Unbounded_String;
+      MIME_Type    : Unbounded_String;
+   end record;
+   --  A kind of file a macOS app opens: its name in Finder ("EPUB book"),
+   --  its uniform type identifier ("org.idpf.epub-container"), the type
+   --  that one conforms to ("public.zip-archive"), its file extension
+   --  ("epub") and MIME type ("application/epub+zip"). The app is listed
+   --  for it as a viewer, never as its default (LSHandlerRank Alternate),
+   --  and the type is imported, so it is known on a Mac that declares it
+   --  nowhere else.
+
+   type Document_Types is array (Positive range <>) of Document_Type;
+   No_Documents : constant Document_Types (1 .. 0) := [others => <>];
+
    function Info_Property_List
      (App             : Application;
       Version         : String;
       Minimum_Version : String;
-      Opens           : String := "")
+      Opens           : String := "";
+      Documents       : Document_Types := No_Documents)
       return String;
    --  A macOS bundle's Info.plist: the executable, identifier, names,
    --  versions (Leading_Version for the short one), category, the oldest
@@ -149,6 +168,8 @@ package Project_Tools.Packaging is
    --  @param Version The package version.
    --  @param Minimum_Version The oldest macOS ("13.0"), as the binary records it.
    --  @param Opens The program the bundle starts, when not App.Program.
+   --  @param Documents The kinds of file the app is offered for in Finder,
+   --    which macOS hands it as an open-document event, not an argument.
    --  @return The property list, as XML.
 
    function With_Library_Path (Manifest : String; Library_Path : String) return String;
@@ -198,7 +219,8 @@ package Project_Tools.Packaging is
       Version    : String;
       Output_Dir : String;
       Platform   : String;
-      Opens      : String := "");
+      Opens      : String := "";
+      Documents  : Document_Types := No_Documents);
    --  Write PROGRAM-VERSION-PLATFORM.dmg to Output_Dir, holding
    --  DISPLAY_NAME.app and a link to /Applications. The app is the programs
    --  of Staged/bin in Contents/MacOS (with any library staged beside them),
@@ -218,6 +240,8 @@ package Project_Tools.Packaging is
    --  @param Opens The program the app starts, when not PROGRAM (a windowed
    --    one beside a command-line PROGRAM); PROGRAM must still answer
    --    --version.
+   --  @param Documents The kinds of file the app is offered for
+   --    (Info_Property_List).
 
    procedure Build_Windows_Installer
      (Script      : String;
