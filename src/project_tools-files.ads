@@ -26,8 +26,11 @@ package Project_Tools.Files is
    --  Read a file whole, bytes as they are: no encoding assumed, no line
    --  endings normalised. A check comparing generated output against a stored
    --  copy has to see what is actually there.
+   --  A file that cannot be opened or read propagates the exception, Name_Error
+   --  for a missing file, so that a check never takes an unreadable file for an
+   --  empty one.
    --  @param Path File to read.
-   --  @return The file contents, or "" when it cannot be read.
+   --  @return The file contents; "" for an empty file.
 
    --  A writable temporary directory for scratch files: the first non-empty of
    --  TMPDIR, TMP, TEMP, else "/tmp". Portable across Unix (where /tmp is the

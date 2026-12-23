@@ -1,5 +1,6 @@
 with Ada.Command_Line;
 with Ada.Directories;
+with Ada.IO_Exceptions;
 with Ada.Strings.Unbounded;
 
 with GNAT.OS_Lib;
@@ -209,6 +210,21 @@ package body Project_Tools_Test_Suite.Files_Tests is
         (Project_Tools.Files.Read_Raw_File (Root & "/raw.bin")
          = "a" & Character'Val (0) & Character'Val (255),
          "raw write preserves byte-like string content");
+      declare
+         Raised : Boolean := False;
+      begin
+         begin
+            declare
+               Text : constant String := Project_Tools.Files.Read_Raw_File (Root & "/no-such-file.bin");
+            begin
+               Assert (False, "raw read of a missing file returned" & Text'Length'Image & " bytes");
+            end;
+         exception
+            when Ada.IO_Exceptions.Name_Error =>
+               Raised := True;
+         end;
+         Assert (Raised, "raw read of a missing file raises Name_Error");
+      end;
       Project_Tools.Files.Append_Text_File (Text_Path, "gamma" & ASCII.LF);
       Assert (Project_Tools.Files.File_Contains (Text_Path, "gamma"), "append writes trailing text");
       Project_Tools.Files.Require_File (Text_Path, "text file exists", Quiet => True);
