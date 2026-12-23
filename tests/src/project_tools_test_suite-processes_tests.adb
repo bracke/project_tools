@@ -43,6 +43,12 @@ package body Project_Tools_Test_Suite.Processes_Tests is
             Args    => Args,
             Quiet   => True) = 0,
          "run status returns child status");
+      --  No status asked for: GNAT.Expect's own is not null.
+      Assert (Project_Tools.Processes.Command_Output (True_Path.all, Args) = "",
+              "output captured without a status receiver");
+      Assert (Project_Tools.Processes.Command_Output
+                (True_Path.all, Project_Tools.Processes.Argument_Vectors.Empty_Vector) = "",
+              "and from an argument vector");
       Assert
         (not Project_Tools.Processes.Has_Argument ("--definitely-not-present-project-tools"),
          "Has_Argument rejects an absent command-line argument");

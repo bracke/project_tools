@@ -337,8 +337,21 @@ package body Project_Tools.Processes is
       Arguments  : GNAT.OS_Lib.Argument_List;
       Input      : String := "";
       Status     : access Integer := null;
-      Err_To_Out : Boolean := False) return String is
+      Err_To_Out : Boolean := False) return String
+   is
+      --  GNAT.Expect wants somewhere to put the status: here, when the
+      --  caller wants none.
+      Ignored : aliased Integer := 0;
    begin
+      if Status = null then
+         return
+           GNAT.Expect.Get_Command_Output
+             (Command    => Command,
+              Arguments  => Arguments,
+              Input      => Input,
+              Status     => Ignored'Access,
+              Err_To_Out => Err_To_Out);
+      end if;
       return
         GNAT.Expect.Get_Command_Output
           (Command    => Command,

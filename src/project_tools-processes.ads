@@ -177,7 +177,7 @@ package Project_Tools.Processes is
    --  @param Command Executable to run.
    --  @param Arguments Argument list passed to Command.
    --  @param Input Standard input for the child process.
-   --  @param Status Child status receiver.
+   --  @param Status Child status receiver; null when the caller wants none.
    --  @param Err_To_Out Whether standard error is merged into output.
    --  @return Captured command output.
 
@@ -191,7 +191,7 @@ package Project_Tools.Processes is
    --  @param Command Executable to run.
    --  @param Arguments Managed argument vector passed to Command.
    --  @param Input Standard input for the child process.
-   --  @param Status Child status receiver.
+   --  @param Status Child status receiver; null when the caller wants none.
    --  @param Err_To_Out Whether standard error is merged into output.
    --  @return Captured command output.
 
