@@ -2,16 +2,21 @@ with Ada.Characters.Handling;
 with Ada.Command_Line;
 with Ada.Directories;
 with Ada.Exceptions;
+with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
 with GNAT.OS_Lib;
 with Project_Tools.Ada_Source;
 with Project_Tools.Files;
+with Project_Tools.Lanes;
 with Project_Tools.Processes;
 with Project_Tools.Release_Checks;
 with Project_Tools.Text;
 with Project_Tools.Tree_Checks;
 
+--  The project_tools release checklist: tools/bin/check_all [--fresh] [--only WORD ...], from the root.
+--  --only runs just the steps whose label contains one of the words. The proof and test steps are skipped
+--  while their inputs are those they last passed with (obj/gate-stamps); --fresh runs them anyway.
 procedure Check_All is
    use Ada.Text_IO;
    use type Ada.Directories.File_Kind;
@@ -45,6 +50,43 @@ procedure Check_All is
       Program : String;
       Args    : GNAT.OS_Lib.Argument_List;
       Quiet   : Boolean := False) renames Project_Tools.Release_Checks.Run;
+
+   --  Where a step records the fingerprint of the inputs it last passed with.
+   Stamps : constant String := Root & "/obj/gate-stamps/";
+
+   function U (Item : String) return Ada.Strings.Unbounded.Unbounded_String
+     renames Ada.Strings.Unbounded.To_Unbounded_String;
+
+   --  The inputs of the proof: the library and its project.
+   function Proof_Print return String is
+     (Project_Tools.Lanes.Fingerprint
+        ([U (Root & "/src"), U (Root & "/project_tools.gpr"), U (Root & "/tools/src/run_gnatprove.adb")]));
+
+   --  The inputs of the test suite: the library and the tests.
+   function Test_Print return String is
+     (Project_Tools.Lanes.Fingerprint
+        ([U (Root & "/src"), U (Root & "/project_tools.gpr"), U (Root & "/tests/src"),
+          U (Root & "/tests/alire.toml")]));
+
+   --  Runs a step unless --only leaves it out, or, with a Stamp, while its inputs (of fingerprint Print) are
+   --  those it last passed with. A failing step raises, as Run does.
+   procedure Step
+     (Label   : String;
+      Dir     : String;
+      Program : String;
+      Args    : GNAT.OS_Lib.Argument_List;
+      Stamp   : String := "";
+      Print   : String := "") is
+   begin
+      if not Project_Tools.Lanes.Selected (Label)
+        or else Project_Tools.Lanes.Unchanged (Label, (if Stamp = "" then "" else Stamps & Stamp), Print)
+      then
+         return;
+      end if;
+      Project_Tools.Lanes.Remember ((if Stamp = "" then "" else Stamps & Stamp), Print, Passed => False);
+      Run (Label, Dir, Program, Args);
+      Project_Tools.Lanes.Remember ((if Stamp = "" then "" else Stamps & Stamp), Print, Passed => True);
+   end Step;
 
    procedure Require_File (Relative_Path : String) is
    begin
@@ -273,28 +315,28 @@ begin
    --  test and smoke sources ungoverned. tools/ is deliberately not among them:
    --  it holds the binary running this check, and relinking it while it
    --  executes is a way to fail for reasons that have nothing to do with style.
-   Run
+   Step
      ("library warnings as errors", Root, Alr,
       [new String'("build"), new String'("--validation"), new String'("--"),
        new String'("-f")]);
-   Run
+   Step
      ("tests warnings as errors", Root & "/tests", Alr,
       [new String'("build"), new String'("--validation"), new String'("--"),
        new String'("-f")]);
-   Run
+   Step
      ("public API smoke warnings as errors", Root & "/public_api_smoke", Alr,
       [new String'("build"), new String'("--validation"), new String'("--"),
        new String'("-f")]);
 
-   Run ("alr build", Root, Alr, [1 => new String'("build")]);
+   Step ("alr build", Root, Alr, [1 => new String'("build")]);
    --  run_gnatprove holds the release command and its speed switches
    --  (-j0, prover order, proof cache), shared with CI.
-   Run ("project_tools GNATprove", Root, Root & "/tools/bin/run_gnatprove", []);
-   Run ("alr test", Root, Alr, [1 => new String'("test")]);
-   Run ("tests build", Root & "/tests", Alr, [1 => new String'("build")]);
-   Run ("AUnit tests", Root & "/tests", "./bin/project_tools_tests", []);
-   Run ("public API smoke build", Root & "/public_api_smoke", Alr, [1 => new String'("build")]);
-   Run
+   Step ("project_tools GNATprove", Root, Root & "/tools/bin/run_gnatprove", [], "gnatprove", Proof_Print);
+   Step ("alr test", Root, Alr, [1 => new String'("test")], "alr-test", Test_Print);
+   Step ("tests build", Root & "/tests", Alr, [1 => new String'("build")]);
+   Step ("AUnit tests", Root & "/tests", "./bin/project_tools_tests", [], "aunit-tests", Test_Print);
+   Step ("public API smoke build", Root & "/public_api_smoke", Alr, [1 => new String'("build")]);
+   Step
      ("public API smoke", Root & "/public_api_smoke",
       "./bin/project_tools_public_api_smoke", []);
 
@@ -303,7 +345,11 @@ begin
    Project_Tools.Tree_Checks.Require_No_Nonempty_Stderr (Root & "/tools/obj");
    Project_Tools.Tree_Checks.Require_No_Nonempty_Stderr (Root & "/public_api_smoke/obj");
 
-   Put_Line ("project_tools release checklist passed");
+   if Project_Tools.Lanes.Filtered then
+      Put_Line ("project_tools release checklist: the steps named by --only passed");
+   else
+      Put_Line ("project_tools release checklist passed");
+   end if;
    Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Success);
 exception
    when Program_Error =>

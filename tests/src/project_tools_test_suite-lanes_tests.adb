@@ -79,6 +79,37 @@ package body Project_Tools_Test_Suite.Lanes_Tests is
       begin
          Assert (Results = [True, False, True, False], "each job's own result is returned in order");
       end;
+      declare
+         Reported : Natural := 0;
+         Passes   : Natural := 0;
+         procedure Count (Lane : String; Passed : Boolean) is
+            pragma Unreferenced (Lane);
+         begin
+            Reported := Reported + 1;
+            Passes := Passes + (if Passed then 1 else 0);
+         end Count;
+         procedure Run is new Project_Tools.Lanes.Run_Lanes (Count);
+         Here  : constant String := Ada.Directories.Current_Directory;
+         Lanes : constant Project_Tools.Lanes.Lane_Job_List :=
+           [Project_Tools.Lanes.Lane ("passes", True_Path.all, [1 .. 0 => <>], Stamp => Stamp),
+            Project_Tools.Lanes.Lane ("fails", False_Path.all, [1 .. 0 => <>], Stamp => Stamp & "2")];
+      begin
+         Ada.Directories.Create_Path (Base);
+         Run (Lanes, Dir => Base, Print => "print");
+         Assert (Reported = 2 and then Passes = 1, "both lanes ran and were reported");
+         Assert (Ada.Directories.Current_Directory = Here, "the current folder is restored");
+         Assert (Project_Tools.Lanes.Passed_Before (Stamp, "print"), "the passing lane's pass is recorded");
+         Assert (not Project_Tools.Lanes.Passed_Before (Stamp & "2", "print"), "the failing lane records nothing");
+         Reported := 0;
+         Run (Lanes, Dir => Base, Print => "print");
+         Assert (Reported = 1, "the unchanged passing lane is skipped, the failing one runs again");
+         Reported := 0;
+         Run (Lanes, Dir => Base, Print => "print", Always_Run => True);
+         Assert (Reported = 2, "a run that never skips runs both");
+         Reported := 0;
+         Run (Lanes, Dir => Base, Print => "other");
+         Assert (Reported = 2, "other inputs run both");
+      end;
       GNAT.OS_Lib.Free (True_Path);
       GNAT.OS_Lib.Free (False_Path);
       Project_Tools.Files.Delete_Tree (Base);

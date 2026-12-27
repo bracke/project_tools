@@ -75,12 +75,79 @@ package Project_Tools.Lanes is
    --  @param Items The program's arguments.
    --  @return The job.
 
-   function Run_Side_By_Side (Jobs : Job_List; At_Once : Positive := 4) return Result_List;
+   function Run_Side_By_Side
+     (Jobs          : Job_List;
+      At_Once       : Positive := 4;
+      Failures_Only : Boolean := False) return Result_List;
    --  Runs the jobs in the current folder, at most At_Once at a time, each with its output in a temporary
    --  file, then prints each job's output in the order of Jobs. The caller must have no other child process
    --  running.
    --  @param Jobs The jobs.
    --  @param At_Once The most jobs running at the same time.
+   --  @param Failures_Only Print only the output of the jobs that failed.
    --  @return Whether each job exited with status 0; False when it could not start.
+
+   function Unchanged
+     (Lane       : String;
+      Stamp      : String;
+      Print      : String;
+      Always_Run : Boolean := False) return Boolean;
+   --  Whether a lane may be skipped because its inputs, of fingerprint Print, are those it last passed with;
+   --  when it may, prints "PASS    Lane (unchanged since it passed; --fresh runs it)".
+   --  @param Lane The lane's label.
+   --  @param Stamp The file recording the lane's last pass; "" for a lane that is never skipped.
+   --  @param Print The fingerprint of the lane's inputs now.
+   --  @param Always_Run True for a run that never skips, such as a release run.
+   --  @return True when the lane is skipped.
+
+   procedure Remember
+     (Stamp      : String;
+      Print      : String;
+      Passed     : Boolean;
+      Always_Run : Boolean := False);
+   --  Records a lane's pass, or forgets its last pass after a failure, so the next run may skip it.
+   --  @param Stamp The file recording the lane's last pass; "" records nothing.
+   --  @param Print The fingerprint of the lane's inputs.
+   --  @param Passed Whether the lane passed.
+   --  @param Always_Run True for a run that never skips, which records nothing either.
+
+   type Lane_Job is record
+      Work  : Job;
+      Stamp : Ada.Strings.Unbounded.Unbounded_String;
+   end record;
+   --  A lane for Run_Lanes.
+   --  @field Work The program the lane runs; its label is the lane's.
+   --  @field Stamp The file recording the lane's last pass; empty for a lane that is never skipped.
+
+   type Lane_Job_List is array (Positive range <>) of Lane_Job;
+   --  Lanes that do not depend on each other.
+
+   function Lane
+     (Label   : String;
+      Program : String;
+      Items   : Processes.Argument_Items;
+      Stamp   : String := "") return Lane_Job;
+   --  A lane from plain values.
+   --  @param Label The lane's label.
+   --  @param Program The program to run.
+   --  @param Items The program's arguments.
+   --  @param Stamp The file recording the lane's last pass, or "" for a lane that is never skipped.
+   --  @return The lane.
+
+   generic
+      with procedure Report (Lane : String; Passed : Boolean);
+   procedure Run_Lanes
+     (Items      : Lane_Job_List;
+      Dir        : String;
+      Print      : String := "";
+      Always_Run : Boolean := False;
+      At_Once    : Positive := 4);
+   --  Runs the lanes of Items that --only selects and that may not be skipped, side by side in Dir, reports
+   --  each with Report and records each result; the current folder is restored afterwards.
+   --  @param Items The lanes.
+   --  @param Dir The folder the programs run in.
+   --  @param Print The fingerprint of the lanes' inputs, for the lanes with a stamp.
+   --  @param Always_Run True for a run that never skips.
+   --  @param At_Once The most programs running at the same time.
 
 end Project_Tools.Lanes;

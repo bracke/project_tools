@@ -18,6 +18,11 @@ what came before is in `git log`, where each message says what changed and why.
 - `Project_Tools.Lanes`: choosing a gate's lanes with `--only`, skipping a
   lane while the fingerprint of its inputs is the one it last passed with
   (`--fresh` runs it anyway), and running independent lanes side by side.
+- `Project_Tools.Lanes.Run_Lanes`, `Unchanged` and `Remember`, so a gate lists
+  its lanes and the helpers choose, skip, run side by side, report and record
+  them; `Run_Side_By_Side` can print only the failed jobs' output.
+- `tools/bin/check_all` takes `--only` and `--fresh`; the proof and test steps
+  are skipped while their inputs are unchanged.
 
 ### Fixed
 

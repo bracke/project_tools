@@ -148,7 +148,11 @@ package body Project_Tools.Lanes is
      ((Label => To_Unbounded_String (Label), Program => To_Unbounded_String (Program),
        Args  => Processes.Arguments (Items)));
 
-   function Run_Side_By_Side (Jobs : Job_List; At_Once : Positive := 4) return Result_List is
+   function Run_Side_By_Side
+     (Jobs          : Job_List;
+      At_Once       : Positive := 4;
+      Failures_Only : Boolean := False) return Result_List
+   is
       Results : Result_List (Jobs'Range) := [others => False];
       Started : array (Jobs'Range) of GNAT.OS_Lib.Process_Id := [others => GNAT.OS_Lib.Invalid_Pid];
       Running : Natural := 0;
@@ -196,13 +200,92 @@ package body Project_Tools.Lanes is
          end if;
       end loop;
       for Index in Jobs'Range loop
-         Ada.Text_IO.Put_Line ("--- " & To_String (Jobs (Index).Label));
-         if Files.File_Exists (Log (Index)) then
-            Ada.Text_IO.Put (Files.Read_Raw_File (Log (Index)));
-            Files.Delete_File_If_Present (Log (Index));
+         if not (Failures_Only and then Results (Index)) then
+            Ada.Text_IO.Put_Line ("--- " & To_String (Jobs (Index).Label));
+            if Files.File_Exists (Log (Index)) then
+               Ada.Text_IO.Put (Files.Read_Raw_File (Log (Index)));
+            end if;
          end if;
+         Files.Delete_File_If_Present (Log (Index));
       end loop;
       return Results;
    end Run_Side_By_Side;
+
+   function Unchanged
+     (Lane       : String;
+      Stamp      : String;
+      Print      : String;
+      Always_Run : Boolean := False) return Boolean is
+   begin
+      if Always_Run or else Stamp = "" or else not Passed_Before (Stamp, Print) then
+         return False;
+      end if;
+      Ada.Text_IO.Put_Line ("PASS    " & Lane & " (unchanged since it passed; --fresh runs it)");
+      return True;
+   end Unchanged;
+
+   procedure Remember
+     (Stamp      : String;
+      Print      : String;
+      Passed     : Boolean;
+      Always_Run : Boolean := False) is
+   begin
+      if Stamp = "" or else Always_Run then
+         return;
+      elsif Passed then
+         Record_Pass (Stamp, Print);
+      else
+         Forget_Pass (Stamp);
+      end if;
+   end Remember;
+
+   function Lane
+     (Label   : String;
+      Program : String;
+      Items   : Processes.Argument_Items;
+      Stamp   : String := "") return Lane_Job is
+     ((Work => Job_Of (Label, Program, Items), Stamp => To_Unbounded_String (Stamp)));
+
+   procedure Run_Lanes
+     (Items      : Lane_Job_List;
+      Dir        : String;
+      Print      : String := "";
+      Always_Run : Boolean := False;
+      At_Once    : Positive := 4)
+   is
+      Chosen : Job_List (1 .. Items'Length);
+      Origin : array (1 .. Items'Length) of Positive := [others => 1];
+      Count  : Natural := 0;
+   begin
+      for Number in Items'Range loop
+         declare
+            Label : constant String := To_String (Items (Number).Work.Label);
+         begin
+            if Selected (Label) and then not Unchanged (Label, To_String (Items (Number).Stamp), Print, Always_Run)
+            then
+               Count := Count + 1;
+               Chosen (Count) := Items (Number).Work;
+               Origin (Count) := Number;
+            end if;
+         end;
+      end loop;
+      if Count = 0 then
+         return;
+      end if;
+      declare
+         Previous : constant String := Ada.Directories.Current_Directory;
+      begin
+         Ada.Directories.Set_Directory (Dir);
+         declare
+            Results : constant Result_List := Run_Side_By_Side (Chosen (1 .. Count), At_Once);
+         begin
+            Ada.Directories.Set_Directory (Previous);
+            for Number in 1 .. Count loop
+               Report (To_String (Chosen (Number).Label), Results (Number));
+               Remember (To_String (Items (Origin (Number)).Stamp), Print, Results (Number), Always_Run);
+            end loop;
+         end;
+      end;
+   end Run_Lanes;
 
 end Project_Tools.Lanes;
