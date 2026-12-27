@@ -127,6 +127,13 @@ package sets.
 line-coverage threshold checks. It expects callers to choose and run the gcov
 commands appropriate for their project layout.
 
+`Project_Tools.Lanes` lets a gate run fewer lanes: `Selected` answers whether
+`--only` names a lane, `Fingerprint` digests the files a lane reads so a gate can
+skip a lane whose inputs did not change since it passed (`Passed_Before`,
+`Record_Pass`, `Forget_Pass`; `--fresh` turns skipping off), and
+`Run_Side_By_Side` runs independent programs at the same time and prints each
+one's output in order. Which lanes exist and what they read stay the caller's.
+
 `Project_Tools.Release_Checks` contains root-relative release assertion wrappers
 for check programs, absolute installed-artifact checks, GPR main inventory
 checks, and a `Run` rename for process steps.

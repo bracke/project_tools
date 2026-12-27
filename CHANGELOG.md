@@ -13,6 +13,12 @@ what came before is in `git log`, where each message says what changed and why.
 
 ## [Unreleased]
 
+### Added
+
+- `Project_Tools.Lanes`: choosing a gate's lanes with `--only`, skipping a
+  lane while the fingerprint of its inputs is the one it last passed with
+  (`--fresh` runs it anyway), and running independent lanes side by side.
+
 ### Fixed
 
 - `Project_Tools.Gcov.Parse_Lines_Executed_Output` no longer credits gcov's

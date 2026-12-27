@@ -20,6 +20,7 @@ with Project_Tools_Test_Suite.Files_Tests;
 with Project_Tools_Test_Suite.Processes_Tests;
 with Project_Tools_Test_Suite.Checks_Tests;
 with Project_Tools_Test_Suite.Packaging_Tests;
+with Project_Tools_Test_Suite.Lanes_Tests;
 
 package body Project_Tools_Test_Suite is
    use AUnit.Assertions;
@@ -182,6 +183,7 @@ package body Project_Tools_Test_Suite is
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Processes_Tests.Process_Failure_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Processes_Tests.Process_Output_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Processes_Tests.Promoted_Helpers_Test));
+      Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Lanes_Tests.Lane_Helper_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.Release_Checks_Fail_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.Release_Checks_Git_Test));
       Result.Add_Test (Test_Case_Access'(new Project_Tools_Test_Suite.Checks_Tests.AUnit_Check_Helper_Test));
