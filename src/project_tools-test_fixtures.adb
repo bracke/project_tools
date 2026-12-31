@@ -138,17 +138,24 @@ package body Project_Tools.Test_Fixtures is
          end if;
       end loop;
 
-      declare
-         Dir : constant String :=
-           Project_Tools.Files.Join
-             (Temp_Base,
-              "version_test_" & Name & "_" & To_String (Clean_Time) & "_"
-              & Next_Id);
-      begin
-         Cleanup (Dir);
-         Ada.Directories.Create_Directory (Dir);
-         return Dir;
-      end;
+      --  Concurrent test processes can share both the timestamp and counter.
+      --  Claim the directory atomically and leave existing fixtures untouched.
+      for Attempt in 1 .. 32 loop
+         declare
+            Dir : constant String :=
+              Project_Tools.Files.Join
+                (Temp_Base, "version_test_" & Name & "_" & To_String (Clean_Time) & "_" & Next_Id);
+         begin
+            Ada.Directories.Create_Directory (Dir);
+            return Dir;
+         exception
+            when Ada.Directories.Use_Error =>
+               if Attempt = 32 or else not Ada.Directories.Exists (Dir) then
+                  raise;
+               end if;
+         end;
+      end loop;
+      raise Program_Error;
    end Fresh_Temp_Dir;
 
    procedure Write_Text_File (Path : String; Content : String) is

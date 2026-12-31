@@ -32,6 +32,65 @@ package body Project_Tools.Processes is
       return Result;
    end Arguments;
 
+   function Split_Arguments (Line : String) return Argument_Vectors.Vector is
+      use Ada.Strings.Unbounded;
+      Result : Argument_Vectors.Vector;
+      Word : Unbounded_String;
+      Quote : Character := ASCII.NUL;
+      Started : Boolean := False;
+      I : Positive := Line'First;
+
+      procedure Finish is
+      begin
+         if Started then
+            Result.Append (Word);
+            Word := Null_Unbounded_String;
+            Started := False;
+         end if;
+      end Finish;
+   begin
+      while I <= Line'Last loop
+         declare
+            C : constant Character := Line (I);
+         begin
+            if C = ASCII.NUL then
+               raise Constraint_Error with "NUL in argument";
+            elsif Quote = ASCII.NUL and then C in ' ' | ASCII.HT then
+               Finish;
+            elsif C = Quote then
+               Quote := ASCII.NUL;
+            elsif Quote = ASCII.NUL and then C in ''' | '"' then
+               Started := True;
+               Quote := C;
+            elsif C = '\' and then Quote /= ''' then
+               if I = Line'Last or else Line (I + 1) in ASCII.NUL | ASCII.LF | ASCII.CR then
+                  raise Constraint_Error with "invalid escape in argument";
+               end if;
+               if Quote = ASCII.NUL or else Line (I + 1) in '"' | '\' | '$' | '`' then
+                  I := I + 1;
+               end if;
+               Started := True;
+               Append (Word, Line (I));
+            elsif (Quote /= ''' and then C in '$' | '`')
+              or else (Quote = ASCII.NUL and then C in '|' | '&' | ';' | '<' | '>' | '(' | ')' | '*'
+                         | '?' | '[' | ASCII.LF | ASCII.CR)
+              or else (not Started and then C in '~' | '#')
+            then
+               raise Constraint_Error with "expected literal arguments";
+            else
+               Started := True;
+               Append (Word, C);
+            end if;
+         end;
+         I := I + 1;
+      end loop;
+      if Quote /= ASCII.NUL then
+         raise Constraint_Error with "unclosed argument quote";
+      end if;
+      Finish;
+      return Result;
+   end Split_Arguments;
+
    function To_OS_Arguments
      (Args : Argument_Vectors.Vector) return GNAT.OS_Lib.Argument_List
    is

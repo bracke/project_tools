@@ -1,22 +1,17 @@
 with Ada.Command_Line;
 with Ada.Directories;
 with Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 with GNAT.OS_Lib;
 
 with Project_Tools.Files;
 with Project_Tools.Processes;
 
---  Ada port of the former tools/check_generated_artifacts.sh helper.
---
 --  Usage: check_generated_artifacts PASS_MESSAGE GENERATE_COMMAND PATH...
---
---  Creates a temporary output directory, runs GENERATE_COMMAND through the
---  shell with the temporary directory passed as its single positional argument
---  ($1), then byte-compares each PATH against its regenerated counterpart under
---  the temporary directory. Any mismatch prints a diff-like report to stderr
---  and exits 1; otherwise PASS_MESSAGE is printed and the program exits 0.
+--  Pass a fresh directory as the @output argument and compare each generated file.
 procedure Check_Generated_Artifacts is
+   package P renames Project_Tools.Processes;
    use Ada.Text_IO;
    use type GNAT.OS_Lib.String_Access;
 
@@ -102,25 +97,37 @@ begin
    declare
       Pass_Message     : constant String := Ada.Command_Line.Argument (1);
       Generate_Command : constant String := Ada.Command_Line.Argument (2);
-      Temp_Dir         : constant String := Make_Temp_Directory;
-      Shell            : constant String :=
-        (if Project_Tools.Processes.Locate_Command ("sh") /= ""
-         then Project_Tools.Processes.Locate_Command ("sh")
-         else "/bin/sh");
-      Args : GNAT.OS_Lib.Argument_List :=
-        [new String'("-c"),
-         new String'(Generate_Command),
-         new String'("generated-check"),
-         new String'(Temp_Dir)];
+      --  Keep the original standalone "$1" placeholder for existing callers.
+      function Arguments return P.Argument_Vectors.Vector is
+         Line : Unbounded_String := To_Unbounded_String (Generate_Command);
+         Pos : Natural;
+      begin
+         loop
+            Pos := Index (Line, "$1");
+            exit when Pos = 0;
+            Replace_Slice (Line, Pos, Pos + 1, "@output");
+         end loop;
+         return P.Split_Arguments (To_String (Line));
+      end Arguments;
+      Args : P.Argument_Vectors.Vector := Arguments;
+      Program : constant String := P.Locate_Command (To_String (Args.First_Element));
+      Temp_Dir : constant String := Make_Temp_Directory;
       Mismatch : Boolean := False;
    begin
       begin
-         --  Run GENERATE_COMMAND with the temporary directory as its positional
-         --  argument ($1), mirroring the former "sh -c CMD label TMP" behavior.
-         Project_Tools.Processes.Run
+         if Program = "" then
+            raise Program_Error with "generator not found: " & To_String (Args.First_Element);
+         end if;
+         Args.Delete_First;
+         for Arg of Args loop
+            if Arg = "@output" then
+               Arg := To_Unbounded_String (Temp_Dir);
+            end if;
+         end loop;
+         P.Run
            (Label   => "generate artifacts",
             Dir     => Ada.Directories.Current_Directory,
-            Program => Shell,
+            Program => Program,
             Args    => Args,
             Quiet   => True);
 
@@ -153,16 +160,10 @@ begin
          end loop;
       exception
          when others =>
-            for Arg of Args loop
-               GNAT.OS_Lib.Free (Arg);
-            end loop;
             Project_Tools.Files.Delete_Tree (Temp_Dir);
             raise;
       end;
 
-      for Arg of Args loop
-         GNAT.OS_Lib.Free (Arg);
-      end loop;
       Project_Tools.Files.Delete_Tree (Temp_Dir);
 
       if Mismatch then

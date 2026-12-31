@@ -301,6 +301,8 @@ begin
    end;
 
    Check_Ada_Only_Tooling;
+   Step ("build outputs", Root, Root & "/tools/bin/check_build_outputs",
+         [new String'("."), new String'("tests"), new String'("tools"), new String'("public_api_smoke")]);
 
    --  Warnings and style, made to fail rather than merely print.
    --

@@ -65,3 +65,7 @@ jobs:
         # which resolves only inside that crate. Build it there, as tests is built above.
         working-directory: public_api_smoke
         run: alr --non-interactive build
+      - name: Check crate roots and tracked build output
+        run: |
+          ./tools/bin/check_build_outputs tests tools public_api_smoke
+          ./tools/bin/check_build_outputs --tracked .

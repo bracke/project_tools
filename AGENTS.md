@@ -93,6 +93,20 @@ those packages breaks the release, so check before assuming a change is free.
 
 ## No scripts, and here it is enforced
 
+Use Ada 2022 for automation, including builds, tests, fixture generators,
+benchmarks, release checks and CI helpers. Do not create, generate, restore
+or run scripts. This includes temporary wrappers and inline interpreter
+commands. Use the existing compiled tools and pass arguments directly.
+If a tool is missing, implement it in Ada and document how to build and
+test it. Keep test inputs as data and use compiled helpers for executable
+fixtures.
+
+Use `tools/bin/check_generated_artifacts` with a literal `@output` argument
+for the temporary directory. Use `tools/bin/optional_tool` for optional checks.
+
+Run `alr test` from the repository root. Keep the build and test commands
+as separate Alire actions in `alire.toml`.
+
 The Ada-only tooling rule is not a convention in this crate — `check_all` walks
 the tree and fails the build on any file with a `.sh`, `.bash`, `.zsh`, `.ksh`
 or `.fish` extension, and on any file carrying a shebang. Generated directories

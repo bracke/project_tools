@@ -28,6 +28,30 @@ package body Project_Tools_Test_Suite.Processes_Tests is
       True_Path : GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Locate_Exec_On_Path ("true");
       Args      : GNAT.OS_Lib.Argument_List (1 .. 0);
    begin
+      declare
+         package P renames Project_Tools.Processes;
+         use type P.Argument_Vectors.Vector;
+         procedure Reject (Line : String) is
+         begin
+            declare
+               Words : constant P.Argument_Vectors.Vector := P.Split_Arguments (Line);
+            begin
+               Assert (False, "unexpected accepted arguments" & Words.Length'Image);
+            end;
+         exception
+            when Constraint_Error => null;
+         end Reject;
+      begin
+         Assert (P.Split_Arguments ("  a' b' '' ""two words"" a\ b '$HOME' HEAD~1") =
+                   P.Arguments ([P.Argument ("a b"), P.Argument (""), P.Argument ("two words"),
+                                 P.Argument ("a b"), P.Argument ("$HOME"), P.Argument ("HEAD~1")]),
+                 "literal argument grouping");
+         Reject ("a && b");
+         Reject ("'open");
+         Reject ("a > file");
+         Reject ("$(command)");
+         Reject ("bad\");
+      end;
       Assert (True_Path /= null, "true executable is available on PATH");
       Project_Tools.Processes.Run
         (Label   => "run true",

@@ -28,6 +28,12 @@ package Project_Tools.Processes is
    --  @param Items Argument vector elements.
    --  @return Process argument vector preserving Items order.
 
+   function Split_Arguments (Line : String) return Argument_Vectors.Vector;
+   --  @param Line Literal arguments separated by spaces or tabs. Single and
+   --  double quotes group text. Backslash escapes outside single quotes.
+   --  @return Arguments including explicitly quoted empty values.
+   --  @exception Constraint_Error Malformed quotes, expansions or shell operators.
+
    function Locate_Command (Name : String) return String;
    --  @param Name Executable name to find on PATH.
    --  @return Absolute executable path, or an empty string when not found.
