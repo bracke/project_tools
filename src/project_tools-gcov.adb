@@ -222,8 +222,12 @@ package body Project_Tools.Gcov is
             Add_Line (Line, Result);
             --  A file's own total is the first "Lines executed:" line after its "File" line. gcov ends its
             --  output with an overall "Lines executed:" line that follows no "File" line: it is not the
-            --  last file's, and counting it would add the whole run a second time.
-            if Seen_File and then Ada.Strings.Fixed.Index (Line, "Lines executed:") > 0 then
+            --  last file's, and counting it would add the whole run a second time. A file without code has
+            --  "No executable lines" in its total's place; it may be the last one, too.
+            if Seen_File
+              and then (Ada.Strings.Fixed.Index (Line, Prefix) > 0
+                        or else Ada.Strings.Fixed.Index (Line, "No executable lines") > 0)
+            then
                Accept_Current_File := False;
             end if;
          end if;

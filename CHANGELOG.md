@@ -32,6 +32,8 @@ what came before is in `git log`, where each message says what changed and why.
   was added a second time; each file now contributes only the first
   "Lines executed:" line after its "File" line. Output with no "File" lines is
   still summed line by line.
+  A last file with no executable lines does not take the total either; that
+  made a coverage gate fail now and then, by the order the files were listed in.
 - `Project_Tools.Packaging` runs `hdiutil` up to five times, pausing longer
   each time, before it gives up: on a busy Mac it fails now and then with
   "Resource busy" while the disk-image service is still busy, and the same

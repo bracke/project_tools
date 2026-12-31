@@ -1038,6 +1038,13 @@ package body Project_Tools_Test_Suite.Files_Tests is
         Project_Tools.Gcov.Parse_Lines_Executed_Output (With_Total, "/tmp/project/src/");
       Totalled_All : constant Project_Tools.Gcov.Coverage_Summary :=
         Project_Tools.Gcov.Parse_Lines_Executed_Output (With_Total);
+      --  The last file may have no code; the overall total after it is not that file's.
+      Codeless_Last : constant Project_Tools.Gcov.Coverage_Summary :=
+        Project_Tools.Gcov.Parse_Lines_Executed_Output
+          ("File '/tmp/project/src/a.adb'" & ASCII.LF & "Lines executed:75.00% of 20" & ASCII.LF
+           & "File '/tmp/project/src/d.ads'" & ASCII.LF & "No executable lines" & ASCII.LF & ASCII.LF
+           & "Lines executed:28.72% of 199260" & ASCII.LF,
+           "/tmp/project/src/");
       Bare : constant Project_Tools.Gcov.Coverage_Summary :=
         Project_Tools.Gcov.Parse_Lines_Executed_Output
           ("Lines executed:50.00% of 10" & ASCII.LF & "Lines executed:100.00% of 2" & ASCII.LF);
@@ -1070,6 +1077,10 @@ package body Project_Tools_Test_Suite.Files_Tests is
         (Project_Tools.Gcov.Total_Lines (Totalled) = 24
          and then Project_Tools.Gcov.Covered_Lines (Totalled) = 19,
          "gcov's closing overall total is not credited to the last file");
+      Assert
+        (Project_Tools.Gcov.Total_Lines (Codeless_Last) = 20
+         and then Project_Tools.Gcov.Covered_Lines (Codeless_Last) = 15,
+         "gcov's closing overall total is not credited to a last file without executable lines");
       Assert
         (Project_Tools.Gcov.Total_Lines (Totalled_All) = 24,
          "without a prefix the closing total is not counted twice either");
